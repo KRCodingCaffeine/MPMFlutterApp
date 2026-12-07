@@ -1,14 +1,12 @@
-import 'package:flutter/cupertino.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:mpm/data/response/status.dart';
-
 import 'package:mpm/model/search/SearchData.dart';
-import 'package:mpm/route/route_name.dart';
 import 'package:mpm/utils/app_constants.dart';
 import 'package:mpm/utils/color_helper.dart';
 import 'package:mpm/utils/color_resources.dart';
-
 import 'package:mpm/utils/textstyleclass.dart';
 import 'package:mpm/view_model/controller/register/register_view_model.dart';
 
@@ -29,6 +27,87 @@ class _RegisterViewState extends State<RegisterView> {
 
   TextEditingController lmCodeCOntroller = TextEditingController();
   TextEditingController otpCOntroller = TextEditingController();
+  final FocusNode _otpFocusNode = FocusNode();
+  Timer? _searchDebounce;
+  bool _ignoreSearchChange = false;
+  String _lastCheckedOtp = '';
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    lmCodeCOntroller.dispose();
+    otpCOntroller.dispose();
+    _otpFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _onNameOrCodeChanged(String value) {
+    if (_ignoreSearchChange) return;
+
+    _searchDebounce?.cancel();
+    final query = value.trim();
+    if (query.length < 2) {
+      regiController.memberList.clear();
+      regiController.setRxMemberRequest(Status.IDLE);
+      return;
+    }
+
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
+      regiController.checkLMcode(query);
+    });
+  }
+
+  String _memberLabel(SearchData member) {
+    final name = [
+      member.firstName,
+      member.middleName,
+      member.lastName,
+    ].where((part) => (part ?? '').trim().isNotEmpty).join(' ');
+    final code = (member.memberCode ?? '').trim();
+    if (code.isNotEmpty && name.isNotEmpty) return '$code - $name';
+    if (name.isNotEmpty) return name;
+    return code;
+  }
+
+  void _selectSuggestion(SearchData member) {
+    final label = _memberLabel(member);
+    _ignoreSearchChange = true;
+    lmCodeCOntroller.text = label;
+    lmCodeCOntroller.selection =
+        TextSelection.collapsed(offset: label.length);
+    _ignoreSearchChange = false;
+
+    regiController.memberList.clear();
+    regiController.setRxMemberRequest(Status.IDLE);
+    regiController.selectMember(member);
+    regiController.lmCodeValue.value = (member.memberCode ?? '').toString();
+
+    otpCOntroller.clear();
+    _lastCheckedOtp = '';
+    Get.snackbar(
+      'OTP',
+      'OTP is sending',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor:
+          ColorHelperClass.getColorFromHex(ColorResources.red_color),
+      colorText: Colors.white,
+      duration: const Duration(seconds: 3),
+    );
+    regiController.sendProposerOtp(member);
+    _otpFocusNode.requestFocus();
+  }
+
+  void _onOtpChanged(String value) {
+    final otp = value.trim();
+    if (otp.length < 4) {
+      _lastCheckedOtp = '';
+      return;
+    }
+    if (otp.length == 4 && otp != _lastCheckedOtp) {
+      _lastCheckedOtp = otp;
+      regiController.checkOtp(otp, context);
+    }
+  }
 
   @override
   void initState() {
@@ -57,55 +136,26 @@ class _RegisterViewState extends State<RegisterView> {
           height: 50,
           child: Padding(
             padding: const EdgeInsets.only(left: 6.0, right: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Back button
-                SizedBox(
-                  width: 130,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: ColorHelperClass.getColorFromHex(
-                          ColorResources.red_color),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: 160,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: ColorHelperClass.getColorFromHex(
+                        ColorResources.red_color),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text('Back to Login',
-                        style: TextStyleClass.white16style),
                   ),
+                  child: Text('Back to Login',
+                      style: TextStyleClass.white16style),
                 ),
-
-                // Continue button with Obx
-                Obx(() {
-                  return SizedBox(
-                    width: 130,
-                    child: ElevatedButton(
-                      onPressed: regiController.isButtonEnabled.value
-                          ? () {
-                        Navigator.pushNamed(
-                            context!, RouteNames.personalinfo);
-                      }
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: ColorHelperClass.getColorFromHex(
-                            ColorResources.red_color),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: Text(AppConstants.continues,
-                          style: TextStyleClass.white16style),
-                    ),
-                  );
-                }),
-              ],
+              ),
             ),
           ),
         ),
@@ -169,147 +219,98 @@ class _RegisterViewState extends State<RegisterView> {
                       ),
                       const SizedBox(height: 30),
 
-                      //LM Code
                       SizedBox(
                         width: double.infinity,
-                        child: Container(
-                          margin: const EdgeInsets.only(left: 5, right: 5),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey),
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 5, right: 5),
+                          child: Material(
+                          color: Colors.white,
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                            side: const BorderSide(color: Colors.grey),
                             borderRadius: BorderRadius.circular(5),
                           ),
-                          child: Row(
+                          child: Column(
                             children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: lmCodeCOntroller,
-                                  keyboardType: TextInputType.text,
-                                  decoration: const InputDecoration(
-                                    hintText: 'Name / LM Code *',
-                                    border: InputBorder
-                                        .none,
-                                    contentPadding: EdgeInsets.symmetric(
-                                        vertical: 8,
-                                        horizontal: 20),
+                              TextFormField(
+                                controller: lmCodeCOntroller,
+                                keyboardType: TextInputType.text,
+                                onChanged: _onNameOrCodeChanged,
+                                decoration: InputDecoration(
+                                  hintText: 'Name / LM Code *',
+                                  border: InputBorder.none,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                    horizontal: 20,
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 18),
-                              SizedBox(
-                                height: 48,
-                                child: ElevatedButton(
-                                  onPressed: () {
-                                    print("lm" +
-                                        lmCodeCOntroller.text.toString());
-                                    if (lmCodeCOntroller.text.toString() !=
-                                        "") {
-                                      regiController.checkLMcode(
-                                          lmCodeCOntroller.text.toString());
-                                    } else {
-                                      Get.snackbar(
-                                        'Error',
-                                        "Enter lm code Or Name",
-                                        snackPosition: SnackPosition.BOTTOM,
-                                        backgroundColor:
-                                        ColorHelperClass.getColorFromHex(
-                                            ColorResources.red_color),
-                                         colorText: Colors.white,
-                                         duration: const Duration(seconds: 3),
-                                      );
+                                  suffixIcon: Obx(() {
+                                    if (regiController
+                                            .rxStatusMemberLoading.value !=
+                                        Status.LOADING) {
+                                      return const SizedBox.shrink();
                                     }
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor:
-                                    ColorHelperClass.getColorFromHex(
-                                        ColorResources.red_color),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(5),
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.search,
-                                    color: Colors.white,
-                                  ),
+                                    return Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: SizedBox(
+                                        height: 18,
+                                        width: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color:
+                                              ColorHelperClass.getColorFromHex(
+                                            ColorResources.red_color,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }),
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-
-                      //Proposer
-                      SizedBox(
-                        width: double.infinity,
-                        child: Container(
-                          margin: const EdgeInsets.only(left: 5, right: 5),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey),
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Row(
-                            children: [
                               Obx(() {
-                                if (regiController.rxStatusMemberLoading.value == Status.LOADING) {
-                                  return Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 10,horizontal: 22),
-                                    child: Container(
-                                        alignment: Alignment.centerRight,
-                                        height:24,width:24,child: CircularProgressIndicator(color: ColorHelperClass.getColorFromHex(ColorResources.pink_color),)),
-                                  );
-                                } else if (regiController.rxStatusMemberLoading.value == Status.ERROR) {
-                                  return Center(child: Padding(
-                                    padding: const EdgeInsets.all(14.0),
-                                    child: Text('Select Member'),
-                                  ));
+                                final status =
+                                    regiController.rxStatusMemberLoading.value;
+                                final members = regiController.memberList;
+                                final hasQuery =
+                                    lmCodeCOntroller.text.trim().length >= 2;
+
+                                if (!hasQuery ||
+                                    status == Status.IDLE ||
+                                    status == Status.LOADING) {
+                                  return const SizedBox.shrink();
                                 }
-                                else if (regiController.rxStatusMemberLoading.value == Status.IDLE) {
-                                  return Center(child: Padding(
-                                    padding: const EdgeInsets.all(14.0),
-                                    child: Text('Select Member'),
-                                  ));
-                                }
-                                else if (regiController.memberList.isEmpty) {
-                                  return Center(child: Padding(
-                                    padding: const EdgeInsets.all(14.0),
 
-                                    child: Text('No member  available',style: TextStyleClass.black12style,),
-                                  ));
-                                } else {
-                                  return Expanded(
-                                    child: DropdownButton<SearchData>(
-                                      padding: EdgeInsets.symmetric(horizontal: 20),
-                                      isExpanded: true,
-                                      underline: Container(),
-                                      hint: Text('Select Mamber',style: TextStyle(
-                                          fontWeight: FontWeight.bold
-                                      ),),
-                                      value:  regiController.memberList.contains(regiController.selectMember.value)
-                                          ? regiController.selectMember.value
-                                          : null,
-                                      items: regiController.memberList.map((SearchData marital) {
-                                        return DropdownMenuItem<SearchData>(
-                                          value: marital,
-                                          child: Text(""+marital.memberCode.toString()+"-"+marital.firstName.toString()),
-                                        );
-                                      }).toList(),
-                                      onChanged: (SearchData? newValue) {
-                                        if (newValue != null) {
-                                          print("ghgbh"+newValue.mobile.toString());
-                                          regiController.selectMember(newValue);
-
-                                          regiController.lmCodeValue.value=newValue.memberCode.toString();
-                                          print("ghgbh"+regiController.lmCodeValue.value.toString());
-
-                                          regiController.sendOtp(newValue.mobile.toString(),);
-
-                                        }
-                                      },
+                                if (status == Status.ERROR || members.isEmpty) {
+                                  return const Padding(
+                                    padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Text('No member available'),
                                     ),
                                   );
                                 }
+
+                                return ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxHeight: 220),
+                                  child: ListView.separated(
+                                    shrinkWrap: true,
+                                    padding: EdgeInsets.zero,
+                                    itemCount: members.length,
+                                    separatorBuilder: (_, __) =>
+                                        const Divider(height: 1),
+                                    itemBuilder: (context, index) {
+                                      final member = members[index];
+                                      return ListTile(
+                                        dense: true,
+                                        title: Text(_memberLabel(member)),
+                                        onTap: () => _selectSuggestion(member),
+                                      );
+                                    },
+                                  ),
+                                );
                               }),
                             ],
+                          ),
                           ),
                         ),
                       ),
@@ -324,57 +325,24 @@ class _RegisterViewState extends State<RegisterView> {
                             border: Border.all(color: Colors.grey),
                             borderRadius: BorderRadius.circular(5),
                           ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: otpCOntroller,
-                                  keyboardType: TextInputType.phone,
-                                  decoration: const InputDecoration(
-                                    hintText: AppConstants.enterotppro,
-                                    border: InputBorder
-                                        .none,
-                                    contentPadding: EdgeInsets.symmetric(
-                                        vertical: 8,
-                                        horizontal: 20),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 18),
-                              SizedBox(
-                                height: 48,
-                                child: ElevatedButton(
-                                  onPressed: () {
-                                    if(otpCOntroller.text.toString()!=null && otpCOntroller.text.toString().trim().length==4)
-                                    {
-                                      var otps=otpCOntroller.text.toString();
-                                      regiController.checkOtp(otps, context);
-                                    }
-                                    else
-                                    {
-                                      Get.snackbar(
-                                        'Error',
-                                        "Enter OTP Or 4 digit OTP",
-                                        snackPosition: SnackPosition.BOTTOM,
-                                        backgroundColor: ColorHelperClass.getColorFromHex(ColorResources.red_color),
-                                        colorText: Colors.white,
-                                        duration: Duration(seconds: 3),
-                                      );
-                                    }
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor:
-                                    ColorHelperClass.getColorFromHex(
-                                        ColorResources.red_color),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(5),
-                                    ),
-                                  ),
-                                  child: Text(AppConstants.validate,
-                                      style: TextStyleClass.white14style),
-                                ),
-                              ),
+                          child: TextFormField(
+                            controller: otpCOntroller,
+                            focusNode: _otpFocusNode,
+                            keyboardType: TextInputType.number,
+                            maxLength: 4,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
                             ],
+                            onChanged: _onOtpChanged,
+                            decoration: const InputDecoration(
+                              hintText: AppConstants.enterotppro,
+                              counterText: '',
+                              border: InputBorder.none,
+                              contentPadding: EdgeInsets.symmetric(
+                                vertical: 14,
+                                horizontal: 20,
+                              ),
+                            ),
                           ),
                         ),
                       ),

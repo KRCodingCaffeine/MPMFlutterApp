@@ -76,6 +76,9 @@ class Urls {
   static const String get_saraswani_publication = base_url+"api/get_saraswani_publication";
   static const String getLatestSaraswaniPublications = base_url+"api/get_latest_saraswani_publications";
   static const String reg_otp_url = base_url+"api/check_reg_otp";
+  static const String reg_send_otp_url = base_url+"api/reg_send_otp";
+  static const String send_reg_proposer_otp_url = base_url+"api/send_reg_proposer_otp";
+  static const String check_reg_proposer_otp_url = base_url+"api/check_reg_proposer_otp";
   static const String student_prize_register_url = base_url+"api/member_register_price_distribution";
   static const String get_event_attendees_detail_by_id = base_url+"api/get_event_attendees_detail_by_id";
   static const String update_price_distribution_url = base_url+"api/update_price_distribution";
