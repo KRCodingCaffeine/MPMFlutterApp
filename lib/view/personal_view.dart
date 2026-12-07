@@ -42,10 +42,40 @@ class _PersonalViewState extends State<PersonalView> {
     ...regiController.surnameList,
     MemberSurnameData(surnameName: 'Other'),
   ];
+  late final List<TextEditingController> _requiredControllers;
 
+  bool _requiredFieldsFilled() {
+    final firstName = regiController.firstNameController.value.text.trim();
+    final lastName = regiController.lastNameController.value.text.trim();
+    final mobile = regiController.mobileController.value.text.trim();
+    final fatherName = regiController.fathersnameController.value.text.trim();
+    final email = regiController.emailController.value.text.trim();
+    final dob = regiController.dateController.text.trim();
+
+    return regiController.selectMemberSalutation.value.trim().isNotEmpty &&
+        firstName.isNotEmpty &&
+        regiController.selectedSurname.value.trim().isNotEmpty &&
+        lastName.isNotEmpty &&
+        mobile.length == 10 &&
+        RegExp(r'^[0-9]+$').hasMatch(mobile) &&
+        regiController.isMobileValid.value &&
+        !regiController.isCheckingMobile.value &&
+        fatherName.isNotEmpty &&
+        email.isNotEmpty &&
+        dob.isNotEmpty &&
+        regiController.selectedGender.value.trim().isNotEmpty &&
+        regiController.selectMarital.value.trim().isNotEmpty;
+  }
+
+  void _refreshContinue() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
+    for (final controller in _requiredControllers) {
+      controller.removeListener(_refreshContinue);
+    }
     _sankhController.dispose();
     _sankhFocusNode.dispose();
     super.dispose();
@@ -66,6 +96,17 @@ class _PersonalViewState extends State<PersonalView> {
     regiController.getCountry();
     regiController.getState();
     regiController.getCity();
+    _requiredControllers = [
+      regiController.firstNameController.value,
+      regiController.lastNameController.value,
+      regiController.mobileController.value,
+      regiController.fathersnameController.value,
+      regiController.emailController.value,
+      regiController.dateController,
+    ];
+    for (final controller in _requiredControllers) {
+      controller.addListener(_refreshContinue);
+    }
   }
 
   @override
@@ -107,10 +148,13 @@ class _PersonalViewState extends State<PersonalView> {
                     ),
                   ),
                 ),
-                SizedBox(
+                Obx(() {
+                  final canContinue = _requiredFieldsFilled();
+                  return SizedBox(
                   width: 130,
                   child: ElevatedButton(
-                    onPressed: () {
+                    onPressed: canContinue
+                        ? () {
                       final mobile =
                           regiController.mobileController.value.text.trim();
                       final whatsapp = regiController
@@ -153,8 +197,9 @@ class _PersonalViewState extends State<PersonalView> {
                         return;
                       }
 
-                      if (whatsapp.length != 10 ||
-                          !RegExp(r'^[0-9]+$').hasMatch(whatsapp)) {
+                      if (whatsapp.isNotEmpty &&
+                          (whatsapp.length != 10 ||
+                              !RegExp(r'^[0-9]+$').hasMatch(whatsapp))) {
                         Get.snackbar(
                           "",
                           "",
@@ -206,21 +251,17 @@ class _PersonalViewState extends State<PersonalView> {
                           return;
                         }
                         // Gender validation
-                        if (regiController.selectedGender == '') {
+                        if (regiController.selectedGender.value == '') {
                           showErrorSnackbar("Select Gender");
-                          return;
-                        }
-                        if (regiController.selectBloodGroup == '') {
-                          showErrorSnackbar("Select Blood Group");
                           return;
                         }
 
                         // Marital status validation
-                        if (regiController.selectMarital == '') {
+                        if (regiController.selectMarital.value == '') {
                           showErrorSnackbar("Select Marital Status");
                           return;
                         }
-                        else {
+                        if (regiController.selectMarital.value != "1") {
                           regiController.marriagedateController.value.text = "";
                         }
 
@@ -234,10 +275,12 @@ class _PersonalViewState extends State<PersonalView> {
                         Navigator.pushNamed(
                             context!, RouteNames.residentailinfo);
                       }
-                    },
+                    }
+                        : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: ColorHelperClass.getColorFromHex(
                           ColorResources.red_color),
+                      disabledBackgroundColor: Colors.grey,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -246,7 +289,8 @@ class _PersonalViewState extends State<PersonalView> {
                     child: Text(AppConstants.continues,
                         style: TextStyleClass.white16style),
                   ),
-                ),
+                );
+                }),
               ],
             ),
           ),
@@ -800,13 +844,12 @@ class _PersonalViewState extends State<PersonalView> {
 
                           //WhatsApp Number
                           _buildEditableField(
-                            "WhatsApp Number *",
+                            "WhatsApp Number",
                             regiController
                                 .whatappmobileController.value,
                             "WhatsApp Number",
-                            "WhatsApp number is required",
+                            "",
                             text: TextInputType.phone,
-                            isRequired: true,
                             maxLength: 10,
                           ),
                           const SizedBox(height: 20),
@@ -1057,7 +1100,7 @@ class _PersonalViewState extends State<PersonalView> {
                                       child: InputDecorator(
                                         decoration: InputDecoration(
                                           labelText: selectedValue.isNotEmpty
-                                              ? 'Blood Group *'
+                                              ? 'Blood Group'
                                               : null,
                                           border: const OutlineInputBorder(
                                             borderSide:
@@ -1087,7 +1130,7 @@ class _PersonalViewState extends State<PersonalView> {
                                           isExpanded: true,
                                           underline: Container(),
                                           hint: const Text(
-                                            'Blood Group *',
+                                            'Blood Group',
                                             style: TextStyle(
                                                 fontWeight: FontWeight.bold),
                                           ),
@@ -1247,9 +1290,9 @@ class _PersonalViewState extends State<PersonalView> {
                                                   .value
                                                   .text
                                                   .isNotEmpty
-                                              ? 'Marriage Anniversary *'
+                                              ? 'Marriage Anniversary'
                                               : null,
-                                          hintText: 'Marriage Anniversary *',
+                                          hintText: 'Marriage Anniversary',
                                           border: const OutlineInputBorder(
                                             borderSide:
                                                 BorderSide(color: Colors.black),
@@ -1386,9 +1429,13 @@ class _PersonalViewState extends State<PersonalView> {
         ),
         validator: (value) {
           if (isRequired && (value == null || value.isEmpty)) {
-            return validationMessage;
+            return validationMessage.isEmpty
+                ? 'This field is required'
+                : validationMessage;
           }
-          if (value != null &&
+          if (isRequired &&
+              label.contains('Mobile') &&
+              value != null &&
               value.length == 10 &&
               regiController.mobileExistsMessage.value
                   .contains('already exists')) {
@@ -1406,47 +1453,86 @@ class _PersonalViewState extends State<PersonalView> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
-      builder: (BuildContext context) {
-        return Wrap(
-          children: <Widget>[
-            ListTile(
-              leading: const Icon(Icons.photo_camera, color: Colors.redAccent),
-              title: const Text('Take a Picture'),
-              onTap: () {
-                getImage(ImageSource.camera);
-                Navigator.of(context).pop();
-              },
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(16),
+        ),
+      ),
+      builder: (_) {
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewPadding.bottom + 10,
             ),
-            ListTile(
-              leading: const Icon(Icons.photo_library, color: Colors.redAccent),
-              title: const Text('Choose from Gallery'),
-              onTap: () async {
-                getImage(ImageSource.gallery);
-                Navigator.of(context).pop();
-              },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Select Image',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        child: const Icon(
+                          Icons.close,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(),
+                ListTile(
+                  leading:
+                      const Icon(Icons.camera_alt, color: Colors.redAccent),
+                  title: const Text('Take a Picture'),
+                  onTap: () async {
+                    Navigator.pop(context);
+                    final picked = await _picker.pickImage(
+                      source: ImageSource.camera,
+                      imageQuality: 70,
+                    );
+                    if (picked != null) {
+                      setState(() {
+                        _image = File(picked.path);
+                      });
+                      regiController.userprofile.value = picked.path;
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.image, color: Colors.orange),
+                  title: const Text('Choose from Gallery'),
+                  onTap: () async {
+                    Navigator.pop(context);
+                    final picked = await _picker.pickImage(
+                      source: ImageSource.gallery,
+                      imageQuality: 70,
+                    );
+                    if (picked != null) {
+                      setState(() {
+                        _image = File(picked.path);
+                      });
+                      regiController.userprofile.value = picked.path;
+                    }
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
             ),
-          ],
+          ),
         );
       },
     );
-  }
-
-  Future<void> getImage(
-    ImageSource img,
-  ) async {
-    if (ImagePicker().supportsImageSource(img) == true) {
-      try {
-        final XFile? pickedFile =
-            await ImagePicker().pickImage(source: img, imageQuality: 80);
-        setState(() {
-          _image = File(pickedFile!.path);
-        });
-        if (pickedFile!.path != null) {
-          regiController.userprofile.value = pickedFile!.path;
-        }
-      } catch (e) {
-        print("gggh" + e.toString());
-      }
-    }
   }
 }

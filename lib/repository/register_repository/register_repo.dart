@@ -97,6 +97,18 @@ class RegisterRepository {
     return CheckModel.fromJson(response);
   }
 
+  Future<Map<String, dynamic>> sendRegProposerOtp(Map<String, String> data) async {
+    dynamic response = await _apiService.postApi(
+        data, Urls.send_reg_proposer_otp_url, "", "2");
+    return Map<String, dynamic>.from(response);
+  }
+
+  Future<Map<String, dynamic>> checkRegProposerOtp(Map<String, String> data) async {
+    dynamic response = await _apiService.postApi(
+        data, Urls.check_reg_proposer_otp_url, "", "2");
+    return Map<String, dynamic>.from(response);
+  }
+
   Future<CheckModel> verifyOTP(var data) async {
     dynamic response = await _apiService.postApi(data,Urls.verifyOTP,"","2");
     print("vdgvgdv"+response.toString());

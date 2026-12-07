@@ -7,16 +7,24 @@ import 'package:mpm/utils/urls.dart';
 class RegOtpRepository {
   final NetWorkApiService api = NetWorkApiService();
 
+  Future<Map<String, dynamic>> sendRegOtp({required String memberId}) async {
+    dynamic response = await api.postApi(
+      {'member_id': memberId},
+      Urls.reg_send_otp_url,
+      "",
+      "2",
+    );
+    return Map<String, dynamic>.from(response);
+  }
+
   Future<RegOtpModelClass> checkRegOtp({
     required String mobileOtp,
     required String memberId,
-    required String emailOtp,
   }) async {
     try {
       Map<String, dynamic> body = {
         'mobile_otp': mobileOtp,
         'member_id': memberId,
-        'email_otp': emailOtp,
       };
 
       dynamic response =

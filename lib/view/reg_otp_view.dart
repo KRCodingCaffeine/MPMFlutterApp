@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mpm/repository/reg_otp_repository/reg_otp_repo.dart';
@@ -7,7 +6,6 @@ import 'package:mpm/utils/color_helper.dart';
 import 'package:mpm/utils/color_resources.dart';
 import 'package:mpm/utils/images.dart';
 import 'package:mpm/utils/textstyleclass.dart';
-import 'package:mpm/view_model/controller/login/logincontroller.dart';
 import 'package:mpm/model/RegOtp/RegOtpModelClass.dart';
 import 'package:mpm/route/route_name.dart';
 
@@ -20,21 +18,16 @@ class RegOTPScreen extends StatefulWidget {
 
 class _RegOTPScreenState extends State<RegOTPScreen> {
   final TextEditingController _mobileOtpController = TextEditingController();
-  final TextEditingController _emailOtpController = TextEditingController();
-
-  LoginController controller = Get.put(LoginController());
   final RegOtpRepository _regOtpRepository = RegOtpRepository();
 
   bool _isLoading = false;
   String _memberId = "";
   String _mobile = "";
-  String _email = "";
 
   void verifyOtp(BuildContext context) async {
     String mobileOtp = _mobileOtpController.text.trim();
-    String emailOtp = _emailOtpController.text.trim();
 
-    if (mobileOtp.length == 4 && emailOtp.length == 4) {
+    if (mobileOtp.length == 4) {
       setState(() {
         _isLoading = true;
       });
@@ -43,7 +36,6 @@ class _RegOTPScreenState extends State<RegOTPScreen> {
         RegOtpModelClass response = await _regOtpRepository.checkRegOtp(
           mobileOtp: mobileOtp,
           memberId: _memberId,
-          emailOtp: emailOtp,
         );
 
         setState(() {
@@ -75,7 +67,7 @@ class _RegOTPScreenState extends State<RegOTPScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Enter Mobile OTP (4 digits) and Email OTP (4 digits)'),
+          content: Text('Enter the 4 digit mobile OTP'),
           duration: Duration(seconds: 2),
         ),
       );
@@ -146,15 +138,27 @@ class _RegOTPScreenState extends State<RegOTPScreen> {
     );
   }
 
-  /// Dummy Resend OTP
   void resendOtp() async {
+    if (_memberId.isEmpty) {
+      return;
+    }
     try {
-      Get.snackbar(
-        "Success",
-        "OTP resent successfully",
-        backgroundColor: Colors.green,
-        colorText: Colors.white,
-      );
+      final response = await _regOtpRepository.sendRegOtp(memberId: _memberId);
+      if (response['status'] == true) {
+        Get.snackbar(
+          "Success",
+          "OTP resent successfully",
+          backgroundColor: Colors.green,
+          colorText: Colors.white,
+        );
+      } else {
+        Get.snackbar(
+          "Error",
+          (response['message'] ?? "Failed to resend OTP").toString(),
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+      }
     } catch (e) {
       Get.snackbar(
         "Error",
@@ -168,12 +172,11 @@ class _RegOTPScreenState extends State<RegOTPScreen> {
   Widget _buildSingleOtpField({
     required TextEditingController controller,
     required String hintText,
-    bool isEmail = false,
   }) {
     return TextField(
       controller: controller,
       keyboardType: TextInputType.number,
-      maxLength: isEmail ? 4 : 4,
+      maxLength: 4,
       decoration: InputDecoration(
         counterText: "",
         hintText: hintText,
@@ -211,7 +214,6 @@ class _RegOTPScreenState extends State<RegOTPScreen> {
     if (rcvdData != null) {
       _memberId = rcvdData['memeberId']?.toString() ?? "";
       _mobile = rcvdData['mobile']?.toString() ?? "";
-      _email = rcvdData['email']?.toString() ?? "";
     }
 
     return GestureDetector(
@@ -245,19 +247,6 @@ class _RegOTPScreenState extends State<RegOTPScreen> {
                 _buildSingleOtpField(
                   controller: _mobileOtpController,
                   hintText: "Enter Mobile OTP",
-                ),
-                const SizedBox(height: 25),
-
-                Text(
-                  "Enter Email OTP ($_email)",
-                  style: TextStyleClass.black14style,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 10),
-                _buildSingleOtpField(
-                  controller: _emailOtpController,
-                  hintText: "Enter Email OTP",
-                  isEmail: true,
                 ),
                 const SizedBox(height: 30),
 
