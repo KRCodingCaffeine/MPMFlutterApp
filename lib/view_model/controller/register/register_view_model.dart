@@ -423,7 +423,7 @@ class RegisterController extends GetxController {
               _showLoginAlert(context!);
             } else {
               for (var membership in _value.data!) {
-                if (membership.membershipName == "Non Member") {
+                if (membership.membershipName == "LM Member") {
                   memberShipList.value.add(MemberShipData(
                     id: membership.id,
                     membershipName: membership.membershipName,
@@ -450,8 +450,7 @@ class RegisterController extends GetxController {
                   ));
                 }
               } else {
-                if (membership.membershipName == "Non Member" ||
-                    membership.membershipName == "Life Member") {
+                if (membership.membershipName == "Life Member") {
                   memberShipList.value.add(MemberShipData(
                     id: membership.id,
                     membershipName: membership.membershipName,
@@ -723,7 +722,7 @@ class RegisterController extends GetxController {
         Navigator.pushReplacementNamed(context!, RouteNames.regOtp_screen,
             arguments: {
               "memeberId": memberId.value,
-                "page_type_direct": "2",
+              "page_type_direct": "2",
               "mobile": mobile,
               "email": email
             });
@@ -776,42 +775,60 @@ class RegisterController extends GetxController {
   }
 
   var otp = '5555'.obs;
-  void sendOtp(var mobile) async {
+  void sendProposerOtp(SearchData member) async {
+    final proposerId = (member.memberId ?? '').toString();
+    if (proposerId.isEmpty) {
+      return;
+    }
+    memberId.value = proposerId;
     try {
-      Map<String, String> map = {"mobile_number": mobile};
-      api.sendOTP(map).then((_value) async {
-        if (_value.status == true) {
-          memberId.value = _value.data!.memberId.toString();
-        } else {}
+      Map<String, String> map = {"member_id": proposerId};
+      api.sendRegProposerOtp(map).then((value) async {
+        if (value['status'] != true) {
+          Get.snackbar(
+            'Error',
+            (value['message'] ?? 'Failed to send OTP').toString(),
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.pink,
+            colorText: Colors.white,
+            duration: const Duration(seconds: 3),
+          );
+        }
       }).onError((error, strack) async {
         Get.snackbar(
-          'Error', // Title
-          error.toString(), // Message
+          'Error',
+          error.toString(),
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: Colors.pink,
           colorText: Colors.white,
-          duration: Duration(seconds: 3),
+          duration: const Duration(seconds: 3),
         );
       });
     } catch (e) {
       print('Error: $e');
-    } finally {}
+    }
   }
 
   void checkOtp(var otps, BuildContext context) {
     try {
-      Map map = {"member_id": memberId.value, "otp": otps};
-      api.verifyOTP(map).then((_value) async {
-        if (_value.status == true) {
+      Map<String, String> map = {
+        "member_id": memberId.value,
+        "otp": otps.toString(),
+      };
+      api.checkRegProposerOtp(map).then((value) async {
+        if (value['status'] == true) {
           isButtonEnabled.value = true;
           Get.snackbar(
-            'Success', // Title
-            'OTP matched', // Message
+            'Success',
+            'OTP verified',
             snackPosition: SnackPosition.BOTTOM,
             backgroundColor: Colors.green,
             colorText: Colors.white,
-            duration: Duration(seconds: 3),
+            duration: const Duration(seconds: 3),
           );
+          if (context.mounted) {
+            Navigator.pushNamed(context, RouteNames.personalinfo);
+          }
         } else {}
       }).onError((error, strack) async {
         print("fvvf" + error.toString());
