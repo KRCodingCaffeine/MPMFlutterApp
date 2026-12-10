@@ -94,9 +94,12 @@ class _HomeViewState extends State<HomeView>
     // Item 4: Events (always visible)
     items.add({'icon': Images.events, 'label': 'Events'});
 
+    items.add({'icon': Images.matrimonial, 'label': 'Matrimonial'});
+
     // Additional items at the end (conditional)
     if (memberId == 1 || memberId == 2 || memberId == 2040) {
       items.add({'icon': Images.utility, 'label': 'Doctors'});
+      items.add({'icon': Images.blood_donor, 'label': 'Blood Donor'});
     }
 
     if (_canViewNewFeatures) {
@@ -673,14 +676,11 @@ class _HomeViewState extends State<HomeView>
                                                                           Alignment
                                                                               .center,
                                                                       children: [
-                                                                        SvgPicture
-                                                                            .asset(
-                                                                          item[
-                                                                              'icon'],
-                                                                          height:
-                                                                              iconSize,
-                                                                          width:
-                                                                              iconSize,
+                                                                        _menuIcon(
+                                                                          item['icon']
+                                                                              as String,
+                                                                          label,
+                                                                          iconSize,
                                                                         ),
                                                                         if (count >
                                                                             0)
@@ -725,14 +725,11 @@ class _HomeViewState extends State<HomeView>
                                                                         Alignment
                                                                             .center,
                                                                     children: [
-                                                                      SvgPicture
-                                                                          .asset(
-                                                                        item[
-                                                                            'icon'],
-                                                                        height:
-                                                                            iconSize,
-                                                                        width:
-                                                                            iconSize,
+                                                                      _menuIcon(
+                                                                        item['icon']
+                                                                            as String,
+                                                                        label,
+                                                                        iconSize,
                                                                       ),
                                                                     ],
                                                                   ),
@@ -1254,6 +1251,17 @@ class _HomeViewState extends State<HomeView>
     );
   }
 
+  Widget _menuIcon(String icon, String label, double size) {
+    return SvgPicture.asset(
+      icon,
+      height: size,
+      width: size,
+      colorFilter: label == 'Blood Donor' || label == 'Matrimonial'
+          ? const ColorFilter.mode(Colors.black, BlendMode.srcIn)
+          : null,
+    );
+  }
+
   Widget _buildGridView() {
     return Expanded(
       child: Padding(
@@ -1279,7 +1287,7 @@ class _HomeViewState extends State<HomeView>
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    SvgPicture.asset(item['icon'], height: 30, width: 30),
+                    _menuIcon(item['icon'] as String, item['label'] as String, 30),
                     const SizedBox(height: 8),
                     Text(
                       item['label'],
@@ -1354,6 +1362,9 @@ class _HomeViewState extends State<HomeView>
         Navigator.pushNamed(context, RouteNames.sattu_vitran);
         break;
 
+      case "Matrimonial":
+        Navigator.pushNamed(context, RouteNames.matrimonial);
+        break;
       case "Doctors":
         Navigator.pushNamed(context, RouteNames.utility);
         break;

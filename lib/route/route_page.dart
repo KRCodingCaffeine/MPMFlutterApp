@@ -17,6 +17,7 @@ import 'package:mpm/view/ShikshaSahayata/ShikshaSahayataByParenting/shiksha_saha
 import 'package:mpm/view/ShikshaSahayata/ShikshaSahayataByYourself/shiksha_sahayata_by_yourself.dart';
 import 'package:mpm/view/ShikshaSahayata/shiksha_sahayata_view.dart';
 import 'package:mpm/view/BloodDonor/blood_donor_view.dart';
+import 'package:mpm/view/Matrimonial/matrimonial_home_view.dart';
 import 'package:mpm/view/Utility/utility_view.dart';
 import 'package:mpm/view/addmember/add_member_first.dart';
 import 'package:mpm/view/addmember/add_member_second.dart';
@@ -158,6 +159,9 @@ class RoutePages {
 
       case RouteNames.blood_donor:
         return _buildRoute(const BloodDonorView(), settings);
+
+      case RouteNames.matrimonial:
+        return _buildRoute(const MatrimonialHomeView(), settings);
         
         // Samiti Election
       case RouteNames.samiti_election:
