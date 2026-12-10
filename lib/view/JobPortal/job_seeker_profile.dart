@@ -129,6 +129,13 @@ class _JobSeekerProfileState extends State<JobSeekerProfile> {
         : (s.memberId ?? "").trim();
   }
 
+  int _serialNo(GetListSeekerProfilesData seeker) {
+    final key = _seekerKey(seeker);
+    final index = seekerProfiles.indexWhere((s) => _seekerKey(s) == key);
+    if (index < 0 || seekerProfiles.isEmpty) return 1;
+    return seekerProfiles.length - index;
+  }
+
   String _seekerMemberId(GetListSeekerProfilesData s) {
     final memberId = (s.memberId ?? "").trim();
     if (memberId.isNotEmpty) return memberId;
@@ -964,7 +971,8 @@ class _JobSeekerProfileState extends State<JobSeekerProfile> {
                           padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                           itemCount: currentList.length,
                           itemBuilder: (context, index) {
-                            return _buildSeekerCard(currentList[index], index);
+                            final seeker = currentList[index];
+                            return _buildSeekerCard(seeker, _serialNo(seeker));
                           },
                         ),
                       ),
@@ -1058,7 +1066,7 @@ class _JobSeekerProfileState extends State<JobSeekerProfile> {
     );
   }
 
-  Widget _buildSeekerCard(GetListSeekerProfilesData seeker, int index) {
+  Widget _buildSeekerCard(GetListSeekerProfilesData seeker, int serialNo) {
     final member = seeker.member;
     final fullName = _getFullName(member);
     final profileImageUrl = _getProfileImageUrl(member?.profileImage);
@@ -1118,7 +1126,7 @@ class _JobSeekerProfileState extends State<JobSeekerProfile> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  "No. ${index + 1}",
+                  "No. $serialNo",
                   style: const TextStyle(
                     color: Colors.red,
                     fontSize: 12,

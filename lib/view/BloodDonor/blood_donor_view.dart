@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:mpm/utils/color_helper.dart';
 import 'package:mpm/utils/color_resources.dart';
+import 'package:mpm/view/BloodDonor/add_donnar.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class BloodDonor {
@@ -71,13 +71,22 @@ class _BloodDonorViewState extends State<BloodDonorView> {
 
   void _openList() => setState(() => _screen = _DonorScreen.list);
 
-  void _openAdd() => setState(() => _screen = _DonorScreen.add);
-
-  void _backToOptions() => setState(() => _screen = _DonorScreen.options);
-
-  void _addDonor(BloodDonor donor) {
+  Future<void> _openAdd() async {
+    final result = await Navigator.push<AddDonnarResult>(
+      context,
+      MaterialPageRoute(builder: (_) => const AddDonnarView()),
+    );
+    if (!mounted || result == null) return;
     setState(() {
-      _donors.insert(0, donor);
+      _donors.insert(
+        0,
+        BloodDonor(
+          name: result.name,
+          mobile: result.mobile,
+          bloodGroup: result.bloodGroup,
+          zone: result.zone,
+        ),
+      );
       _screen = _DonorScreen.list;
     });
     ScaffoldMessenger.of(context).showSnackBar(
@@ -87,6 +96,8 @@ class _BloodDonorViewState extends State<BloodDonorView> {
       ),
     );
   }
+
+  void _backToOptions() => setState(() => _screen = _DonorScreen.options);
 
   @override
   Widget build(BuildContext context) {
@@ -104,11 +115,7 @@ class _BloodDonorViewState extends State<BloodDonorView> {
           foregroundColor: Colors.white,
           elevation: 0,
           title: Text(
-            _screen == _DonorScreen.add
-                ? 'Add as a donor'
-                : _screen == _DonorScreen.list
-                    ? 'Blood donors'
-                    : 'Blood Donor',
+            _screen == _DonorScreen.list ? 'Blood donors' : 'Blood Donor',
             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 18),
           ),
           leading: IconButton(
@@ -126,18 +133,17 @@ class _BloodDonorViewState extends State<BloodDonorView> {
           _DonorScreen.options => _DonorOptions(
               donorCount: _donors.length,
               onList: _openList,
-              onAdd: _openAdd,
+              onAdd: () {
+                _openAdd();
+              },
             ),
           _DonorScreen.list => _DonorList(
               donors: _donors,
               zones: zones,
               bloodGroups: bloodGroups,
-              onAdd: _openAdd,
-            ),
-          _DonorScreen.add => _AddDonorForm(
-              zones: zones,
-              bloodGroups: bloodGroups,
-              onSave: _addDonor,
+              onAdd: () {
+                _openAdd();
+              },
             ),
         },
       ),
@@ -145,7 +151,7 @@ class _BloodDonorViewState extends State<BloodDonorView> {
   }
 }
 
-enum _DonorScreen { options, list, add }
+enum _DonorScreen { options, list }
 
 class _DonorOptions extends StatelessWidget {
   const _DonorOptions({
@@ -202,8 +208,8 @@ class _DonorOptions extends StatelessWidget {
         const SizedBox(height: 12),
         _OptionCard(
           icon: Icons.person_add_alt_1,
-          title: 'Add as a donor',
-          subtitle: 'Share your name, mobile and blood group',
+          title: 'Become a donor',
+          subtitle: 'Share your name, mobile and blood group to help others',
           onTap: onAdd,
         ),
       ],
@@ -521,139 +527,3 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-class _AddDonorForm extends StatefulWidget {
-  const _AddDonorForm({
-    required this.zones,
-    required this.bloodGroups,
-    required this.onSave,
-  });
-
-  final List<String> zones;
-  final List<String> bloodGroups;
-  final ValueChanged<BloodDonor> onSave;
-
-  @override
-  State<_AddDonorForm> createState() => _AddDonorFormState();
-}
-
-class _AddDonorFormState extends State<_AddDonorForm> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _mobileController = TextEditingController();
-  String? _bloodGroup;
-  String? _zone;
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _mobileController.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
-    widget.onSave(
-      BloodDonor(
-        name: _nameController.text.trim(),
-        mobile: _mobileController.text.trim(),
-        bloodGroup: _bloodGroup!,
-        zone: _zone!,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'Members can call you when your blood group is needed.',
-            style: TextStyle(fontSize: 14, height: 1.4),
-          ),
-          const SizedBox(height: 16),
-          _field(
-            controller: _nameController,
-            label: 'Name',
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) return 'Enter the donor name';
-              return null;
-            },
-          ),
-          const SizedBox(height: 12),
-          _field(
-            controller: _mobileController,
-            label: 'Mobile number',
-            keyboardType: TextInputType.phone,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
-            validator: (value) {
-              if (value == null || value.trim().length != 10) return 'Enter a 10-digit mobile number';
-              return null;
-            },
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            value: _bloodGroup,
-            decoration: _decoration('Blood group'),
-            items: widget.bloodGroups
-                .map((group) => DropdownMenuItem(value: group, child: Text(group)))
-                .toList(),
-            onChanged: (value) => setState(() => _bloodGroup = value),
-            validator: (value) => value == null ? 'Select a blood group' : null,
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            value: _zone,
-            decoration: _decoration('Zone'),
-            items: widget.zones
-                .map((zone) => DropdownMenuItem(value: zone, child: Text(zone)))
-                .toList(),
-            onChanged: (value) => setState(() => _zone = value),
-            validator: (value) => value == null ? 'Select a zone' : null,
-          ),
-          const SizedBox(height: 20),
-          ElevatedButton(
-            onPressed: _save,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: ColorHelperClass.getColorFromHex(ColorResources.logo_color),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: const Text('Add as a donor'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _field({
-    required TextEditingController controller,
-    required String label,
-    TextInputType? keyboardType,
-    List<TextInputFormatter>? inputFormatters,
-    String? Function(String?)? validator,
-  }) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType,
-      inputFormatters: inputFormatters,
-      validator: validator,
-      decoration: _decoration(label),
-    );
-  }
-
-  InputDecoration _decoration(String label) {
-    return InputDecoration(
-      labelText: label,
-      filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
-      ),
-    );
-  }
-}
