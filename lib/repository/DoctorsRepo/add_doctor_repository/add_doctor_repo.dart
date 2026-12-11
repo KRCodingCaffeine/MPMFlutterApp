@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mpm/data/network/network_api_Service.dart';
-import 'package:mpm/model/AddDoctor/AddDoctorModel.dart';
+import 'package:mpm/model/Doctors/AddDoctor/AddDoctorModel.dart';
 import 'package:mpm/utils/urls.dart';
 
 class AddDoctorRepository {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mpm/utils/AppDrawer.dart';
 import 'package:mpm/utils/color_helper.dart';
 import 'package:mpm/utils/color_resources.dart';
@@ -41,6 +42,19 @@ class _ContactViewPageState extends State<ContactViewPage> {
     } catch (e) {
       print("Error launching maps: $e");
       _showCopySnackBar('Address', address);
+    }
+  }
+
+  Future<void> _launchWhatsApp(String phoneNumber) async {
+    final cleanedNumber = phoneNumber.replaceAll(RegExp(r'[^\d]'), '');
+    final Uri whatsappUri = Uri.parse('https://wa.me/91$cleanedNumber');
+    try {
+      if (!await launchUrl(whatsappUri, mode: LaunchMode.externalApplication)) {
+        throw 'Could not launch $whatsappUri';
+      }
+    } catch (e) {
+      print("Error launching WhatsApp: $e");
+      _showCopySnackBar('WhatsApp', cleanedNumber);
     }
   }
 
@@ -289,7 +303,21 @@ class _ContactViewPageState extends State<ContactViewPage> {
     );
   }
 
-  Widget _buildMembershipHighlightCard() {
+  Widget _buildQueryCard({
+    required String title,
+    required List<Map<String, String>> contacts,
+  }) {
+    final tiles = <Widget>[];
+    for (var i = 0; i < contacts.length; i++) {
+      if (i > 0) tiles.add(const SizedBox(height: 10));
+      tiles.add(
+        _buildContactTile(
+          name: contacts[i]['name']!,
+          whatsappNumber: contacts[i]['number']!,
+        ),
+      );
+    }
+
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 20.0),
@@ -314,17 +342,17 @@ class _ContactViewPageState extends State<ContactViewPage> {
               children: [
                 Container(
                   padding: const EdgeInsets.all(8.0),
-                  child: Icon(
+                  child: const Icon(
                     Icons.info_outline,
                     color: Colors.black,
                     size: 20,
                   ),
                 ),
                 const SizedBox(width: 6),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Membership Related Query, Email To',
-                    style: TextStyle(
+                    title,
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: Colors.black87,
@@ -335,22 +363,27 @@ class _ContactViewPageState extends State<ContactViewPage> {
               ],
             ),
             const SizedBox(height: 14),
-            _buildContactTile(
-              name: 'Satya Narayan Somani',
-              email: 'sn.somani15@gmail.com',
-            ),
-            const SizedBox(height: 10),
-            _buildContactTile(
-              name: 'Ramavtar Satyanarayan Chandak',
-              email: 'gssbpl101@gmail.com',
-            ),
+            ...tiles,
           ],
         ),
       ),
     );
   }
 
-  Widget _buildContactTile({required String name, required String email}) {
+  Widget _whatsAppIcon({double size = 16}) {
+    const svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path fill="#25D366" d="M12.04 2C6.58 2 2.15 6.4 2.15 11.83c0 1.74.46 3.44 1.34 4.94L2 22l5.39-1.41a10.1 10.1 0 0 0 4.65 1.12h.01c5.46 0 9.89-4.4 9.89-9.83C21.94 6.4 17.5 2 12.04 2z"/>
+  <path fill="#FFFFFF" d="M17.15 14.35c-.22-.11-1.3-.64-1.5-.71-.2-.08-.35-.11-.49.11-.14.22-.56.71-.69.86-.13.14-.25.16-.47.05-.22-.11-.93-.34-1.77-1.09-.65-.58-1.1-1.3-1.22-1.52-.13-.22-.01-.34.1-.45.1-.1.22-.25.33-.38.11-.13.14-.22.22-.36.07-.14.04-.27-.02-.38-.06-.11-.49-1.18-.67-1.61-.18-.42-.36-.36-.49-.37h-.42c-.14 0-.38.05-.58.27-.2.22-.76.74-.76 1.81 0 1.07.78 2.1.89 2.24.11.14 1.54 2.35 3.73 3.29 1.39.6 1.93.65 2.62.55.4-.06 1.3-.53 1.48-1.04.18-.51.18-.95.13-1.04-.06-.09-.2-.14-.42-.25z"/>
+</svg>
+''';
+    return SvgPicture.string(svg, width: size, height: size);
+  }
+
+  Widget _buildContactTile({
+    required String name,
+    required String whatsappNumber,
+  }) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
@@ -392,7 +425,7 @@ class _ContactViewPageState extends State<ContactViewPage> {
           ),
           const SizedBox(height: 8),
           GestureDetector(
-            onTap: () => _launchEmail(email),
+            onTap: () => _launchWhatsApp(whatsappNumber),
             child: Container(
               padding:
                   const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
@@ -404,17 +437,11 @@ class _ContactViewPageState extends State<ContactViewPage> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.email,
-                    color: ColorHelperClass.getColorFromHex(
-                      ColorResources.logo_color,
-                    ),
-                    size: 16,
-                  ),
+                  _whatsAppIcon(),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      email,
+                      whatsappNumber,
                       style: const TextStyle(
                         fontSize: 13,
                         color: Colors.black87,
@@ -476,7 +503,21 @@ class _ContactViewPageState extends State<ContactViewPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildMembershipHighlightCard(),
+            _buildQueryCard(
+              title: 'Membership Related Query, WhatsApp To',
+              contacts: const [
+                {'name': 'Ankit Rathi', 'number': '8097710893'},
+                {'name': 'Satya Narayan Somani', 'number': '9821081143'},
+                {'name': 'Sujay Jaju', 'number': '9820894443'},
+              ],
+            ),
+            _buildQueryCard(
+              title: 'Saraswani Related Query, WhatsApp To',
+              contacts: const [
+                {'name': 'Smita', 'number': '8369842139'},
+                {'name': 'Vishnu Malpani', 'number': '9819535004'},
+              ],
+            ),
             _sectionHeader('Addresses', Icons.location_city),
             _modernExpansionTile(
               title: 'Maheshwari Pragati Mandal (Main Office)',

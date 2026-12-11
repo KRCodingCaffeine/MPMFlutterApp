@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:mpm/model/AddDoctor/AddDoctorModel.dart';
+import 'package:mpm/model/Doctors/AddDoctor/AddDoctorModel.dart';
 import 'package:mpm/model/search/SearchData.dart';
-import 'package:mpm/repository/add_doctor_repository/add_doctor_repo.dart';
+import 'package:mpm/repository/DoctorsRepo/add_doctor_repository/add_doctor_repo.dart';
 import 'package:mpm/repository/register_repository/register_repo.dart';
 import 'package:mpm/utils/color_helper.dart';
 import 'package:mpm/utils/color_resources.dart';

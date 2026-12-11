@@ -49,9 +49,13 @@ class DoctorListData {
   String? email;
   String? status;
   String? profileImage;
+  String? profileImagePath;              // also present in JSON, missing in model
+  String? alternateMobile;               // present in JSON, missing in model
+  String? whatsappNumber;                // present in JSON, missing in model
   DoctorListOccupation? occupation;
   List<DoctorListOccupation>? occupations;
   List<DoctorListAddress>? addresses;
+  List<DoctorListAffiliation>? affiliations;   // <-- ADD THIS
 
   DoctorListData.fromJson(Map<String, dynamic> json) {
     source = json['source']?.toString();
@@ -65,6 +69,10 @@ class DoctorListData {
     email = json['email']?.toString();
     status = json['status']?.toString();
     profileImage = json['profile_image']?.toString();
+    profileImagePath = json['profile_image_path']?.toString();
+    alternateMobile = json['alternate_mobile']?.toString();
+    whatsappNumber = json['whatsapp_number']?.toString();
+
     if (json['occupation'] is Map) {
       occupation = DoctorListOccupation.fromJson(
         Map<String, dynamic>.from(json['occupation'] as Map),
@@ -82,6 +90,14 @@ class DoctorListData {
           .map((item) => DoctorListAddress.fromJson(Map<String, dynamic>.from(item)))
           .toList();
     }
+
+    // ✅ Parse affiliations (Doctor Affiliated)
+    if (json['affiliations'] is List) {
+      affiliations = (json['affiliations'] as List)
+          .whereType<Map>()
+          .map((item) => DoctorListAffiliation.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+    }
   }
 
   List<DoctorListOccupation> get occupationList {
@@ -89,6 +105,10 @@ class DoctorListData {
     if (occupation != null) return [occupation!];
     return const [];
   }
+
+  // Convenience getter for UI
+  List<String> get affiliationNarrations =>
+      affiliations?.map((a) => a.narration ?? '').where((s) => s.isNotEmpty).toList() ?? [];
 }
 
 class DoctorListOccupation {
@@ -142,5 +162,15 @@ class DoctorListAddress {
     stateName = json['state_name']?.toString();
     zoneName = json['zone_name']?.toString();
     pincode = json['pincode']?.toString();
+  }
+}
+
+class DoctorListAffiliation {
+  String? memberDoctorAffiliationId;
+  String? narration;
+
+  DoctorListAffiliation.fromJson(Map<String, dynamic> json) {
+    memberDoctorAffiliationId = json['member_doctor_affiliation_id']?.toString();
+    narration = json['narration']?.toString();
   }
 }
