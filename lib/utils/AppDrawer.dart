@@ -164,19 +164,19 @@ class AppDrawer extends StatelessWidget {
             Navigator.pushNamed(context, RouteNames.profile);
           },
         ),
-        _drawerTile(
-          context,
-          icon: Icons.person_add,
-          title: 'Make New Member',
-          iconSize: iconSize,
-          titleFontSize: titleFontSize,
-          contentPadding: EdgeInsets.symmetric(
-              horizontal: listTilePaddingH, vertical: listTilePaddingV),
-          onTap: () {
-            Navigator.pop(context);
-            Navigator.pushNamed(context, RouteNames.newMember);
-          },
-        ),
+        // _drawerTile(
+        //   context,
+        //   icon: Icons.person_add,
+        //   title: 'Make New Member',
+        //   iconSize: iconSize,
+        //   titleFontSize: titleFontSize,
+        //   contentPadding: EdgeInsets.symmetric(
+        //       horizontal: listTilePaddingH, vertical: listTilePaddingV),
+        //   onTap: () {
+        //     Navigator.pop(context);
+        //     Navigator.pushNamed(context, RouteNames.newMember);
+        //   },
+        // ),
         _drawerTile(
           context,
           icon: Icons.share,

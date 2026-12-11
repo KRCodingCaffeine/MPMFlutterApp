@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:mpm/model/AddDoctor/AddDoctorModel.dart';
-import 'package:mpm/model/DoctorList/DoctorListModel.dart';
 import 'package:mpm/model/CountryModel/CountryData.dart';
 import 'package:mpm/model/CountryModel/CountryModelClass.dart';
+import 'package:mpm/model/Doctors/AddDoctor/AddDoctorModel.dart';
+import 'package:mpm/model/Doctors/DoctorList/DoctorListModel.dart';
 import 'package:mpm/model/State/StateData.dart';
 import 'package:mpm/model/State/StateModelClass.dart';
 import 'package:mpm/model/OccupationSpec/OccuptionSpecData.dart';
@@ -15,8 +15,8 @@ import 'package:mpm/model/OccuptionSpecSubSubCategory/OccuptionSpecSubSubCategor
 import 'package:mpm/model/city/CityData.dart';
 import 'package:mpm/model/city/CityModelClass.dart';
 import 'package:mpm/model/search/SearchData.dart';
-import 'package:mpm/repository/add_doctor_repository/add_doctor_repo.dart';
-import 'package:mpm/repository/doctor_list_repository/doctor_list_repo.dart';
+import 'package:mpm/repository/DoctorsRepo/add_doctor_repository/add_doctor_repo.dart';
+import 'package:mpm/repository/DoctorsRepo/doctor_list_repository/doctor_list_repo.dart';
 import 'package:mpm/repository/register_repository/register_repo.dart';
 import 'package:mpm/repository/update_repository/UpdateProfileRepository.dart';
 import 'package:mpm/utils/Session.dart';
@@ -63,7 +63,9 @@ class _UtilityViewState extends State<UtilityView> {
         final name = (item.name ?? '').trim();
         final occupationId = (item.occupationId ?? '').trim();
         final professionId = (item.occupationProfessionId ?? '').trim();
-        return name.isNotEmpty && occupationId == '3' && professionId == '10';
+        return name.isNotEmpty &&
+            (occupationId.isEmpty || occupationId == '3') &&
+            (professionId.isEmpty || professionId == '10');
       }).toList()
         ..sort(
           (a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()),
@@ -167,6 +169,10 @@ class _UtilityViewState extends State<UtilityView> {
       email: _cleanDoctorText(item.email),
       experience: experience,
       clinicName: _cleanDoctorText(office?.clinicName),
+      affiliations: item.affiliationNarrations
+          .map(_cleanDoctorText)
+          .where((name) => name.isNotEmpty)
+          .toList(),
       address: _doctorAddress(location),
       zone: _cleanDoctorText(location?.zoneName),
       addedOrder: int.tryParse(item.memberDoctorId ?? '') ?? 0,
@@ -663,6 +669,7 @@ class _UtilityViewState extends State<UtilityView> {
     return doctor.name.toLowerCase().contains(query) ||
         doctor.specialty.toLowerCase().contains(query) ||
         doctor.clinicName.toLowerCase().contains(query) ||
+        doctor.affiliations.any((name) => name.toLowerCase().contains(query)) ||
         doctor.zone.toLowerCase().contains(query) ||
         (queryDigits.isNotEmpty && digits.contains(queryDigits));
   }
@@ -708,9 +715,13 @@ class _UtilityViewState extends State<UtilityView> {
     return doctors;
   }
 
-  String _hospitalName(Doctor doctor) {
-    final name = doctor.clinicName.trim();
-    return name.isEmpty ? 'Other' : name;
+  List<String> _affiliationNames(Doctor doctor) {
+    final names = doctor.affiliations
+        .map((name) => name.trim())
+        .where((name) => name.isNotEmpty)
+        .toSet()
+        .toList();
+    return names.isEmpty ? const ['Other'] : names;
   }
 
   Widget _buildDiscoverPage(Color themeColor) {
@@ -765,7 +776,9 @@ class _UtilityViewState extends State<UtilityView> {
             themeColor: themeColor,
             onTap: () {
               setState(() => _doctorTopTab = 0);
-              _openFieldFilterSheet(themeColor);
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _openFieldFilterSheet(themeColor);
+              });
             },
           ),
           _buildDoctorTopTab(
@@ -914,12 +927,34 @@ class _UtilityViewState extends State<UtilityView> {
     );
   }
 
-  Future<void> _openFieldFilterSheet(Color themeColor) async {
-    if (_filterFields.isEmpty) {
-      await _loadFilterCatalog();
+  List<String> _fieldsFromDoctors() {
+    final names = <String>{};
+    for (final doctor in _allDoctors) {
+      final values = doctor.fields.isEmpty ? [doctor.specialty] : doctor.fields;
+      for (final field in values) {
+        final name = field.trim();
+        if (name.isNotEmpty) names.add(name);
+      }
     }
-    final fields = _filterFields.map((item) => item.name).toList();
-    if (!mounted || fields.isEmpty) return;
+    return names.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  }
+
+  Future<void> _openFieldFilterSheet(Color themeColor) async {
+    var sheetFields = _filterFields.map((item) => item.name).toList();
+    if (sheetFields.isEmpty) {
+      sheetFields = _fieldsFromDoctors();
+    }
+    if (sheetFields.isEmpty) {
+      await _loadFilterCatalog();
+      if (!mounted) return;
+      sheetFields = _filterFields.map((item) => item.name).toList();
+    }
+    if (sheetFields.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Filter list is not available yet.')),
+      );
+      return;
+    }
 
     final result = await showModalBottomSheet<_FieldFilterResult>(
       context: context,
@@ -930,7 +965,7 @@ class _UtilityViewState extends State<UtilityView> {
       ),
       builder: (context) => _FieldSpecialityFilterSheet(
         themeColor: themeColor,
-        fields: fields,
+        fields: sheetFields,
         specialitiesFor: _specialitiesForField,
         selectedField: _filterField,
         selectedSpeciality: _filterSpeciality,
@@ -954,7 +989,9 @@ class _UtilityViewState extends State<UtilityView> {
 
     final groups = <String, List<Doctor>>{};
     for (final doctor in doctors) {
-      groups.putIfAbsent(_hospitalName(doctor), () => []).add(doctor);
+      for (final name in _affiliationNames(doctor)) {
+        groups.putIfAbsent(name, () => []).add(doctor);
+      }
     }
     final names = groups.keys.toList()
       ..sort((a, b) {
@@ -1159,7 +1196,7 @@ class _UtilityViewState extends State<UtilityView> {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          if (doctor.clinicName.trim().isNotEmpty) ...[
+                          if (doctor.affiliations.isNotEmpty) ...[
                             Row(
                               children: [
                                 const Icon(
@@ -1170,7 +1207,7 @@ class _UtilityViewState extends State<UtilityView> {
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
-                                    doctor.clinicName,
+                                    doctor.affiliations.join(', '),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -3163,6 +3200,7 @@ class Doctor {
   final String email;
   final String experience;
   final String clinicName;
+  final List<String> affiliations;
   final String address;
   final String zone;
   final String? category;
@@ -3178,6 +3216,7 @@ class Doctor {
     required this.email,
     required this.experience,
     required this.clinicName,
+    this.affiliations = const [],
     required this.address,
     required this.zone,
     this.category,

@@ -49,8 +49,10 @@ class _SpecialtyDoctorsViewState extends State<SpecialtyDoctorsView> {
   List<String> get _clinics {
     final names = <String>{};
     for (final doctor in widget.doctors) {
-      final name = doctor.clinicName.trim();
-      if (name.isNotEmpty) names.add(name);
+      for (final name in doctor.affiliations) {
+        final narration = name.trim();
+        if (narration.isNotEmpty) names.add(narration);
+      }
     }
     return names.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
   }
@@ -76,7 +78,10 @@ class _SpecialtyDoctorsViewState extends State<SpecialtyDoctorsView> {
       if (!_matchesSearch(doctor, query)) return false;
       if (_zone != null && !_sameZone(doctor.zone, _zone!)) return false;
       if (_category != null && doctor.categoryName != _category) return false;
-      if (_clinic != null && doctor.clinicName != _clinic) return false;
+      if (_clinic != null &&
+          !doctor.affiliations.any((name) => name.trim() == _clinic)) {
+        return false;
+      }
       return true;
     }).toList();
     doctors.sort((a, b) {
@@ -497,10 +502,9 @@ class _FiltersSheetState extends State<_FiltersSheet> {
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.sizeOf(context).height * 0.72;
     return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SizedBox(
+        height: maxHeight,
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 10),
             Container(
@@ -533,7 +537,7 @@ class _FiltersSheetState extends State<_FiltersSheet> {
               ),
             ),
             const Divider(height: 1, color: Color(0xFFEDEDED)),
-            Flexible(
+            Expanded(
               child: ListView(
                 shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
@@ -554,7 +558,7 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                   ),
                   const SizedBox(height: 18),
                   const Text(
-                    'Clinic name',
+                    'Hospital',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -753,7 +757,10 @@ class _DoctorCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                _profileRow(Icons.local_hospital_outlined, doctor.clinicName),
+                _profileRow(
+                  Icons.local_hospital_outlined,
+                  doctor.affiliations.join(', '),
+                ),
                 _profileRow(Icons.location_on_outlined, '${doctor.zone}\n${doctor.address}'),
                 _profileRow(Icons.phone_outlined, doctor.mobileNumber),
                 _profileRow(Icons.email_outlined, doctor.email),
@@ -828,22 +835,24 @@ class _DoctorCard extends StatelessWidget {
                           color: themeColor,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          const Icon(Icons.local_hospital_outlined,
-                              size: 14, color: Color(0xFF8A9099)),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              doctor.clinicName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12.5, color: Color(0xFF4B5160)),
+                      if (doctor.affiliations.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            const Icon(Icons.local_hospital_outlined,
+                                size: 14, color: Color(0xFF8A9099)),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                doctor.affiliations.join(', '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12.5, color: Color(0xFF4B5160)),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 4),
                       Row(
                         children: [
