@@ -97,10 +97,10 @@ class _HomeViewState extends State<HomeView>
     items.add({'icon': Images.matrimonial, 'label': 'Matrimonial'});
 
     // Additional items at the end (conditional)
-    if (memberId == 1 || memberId == 2 || memberId == 2040) {
-      items.add({'icon': Images.utility, 'label': 'Doctors'});
-      items.add({'icon': Images.blood_donor, 'label': 'Blood Donor'});
-    }
+    // if (memberId == 1 || memberId == 2 || memberId == 2040) {
+    //   items.add({'icon': Images.utility, 'label': 'Doctors'});
+    //   items.add({'icon': Images.blood_donor, 'label': 'Blood Donor'});
+    // }
 
     if (_canViewNewFeatures) {
       // items.add({'icon': Images.utility, 'label': 'Doctors'});

@@ -96,29 +96,6 @@ class MatrimonialHomeView extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: MatrimonialColors.primaryTint,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.lock_outline, color: MatrimonialColors.primaryText, size: 18),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Profiles are visible only to logged-in mandal members.',
-                        style: TextStyle(
-                          color: MatrimonialColors.primaryText,
-                          fontSize: 13,
-                          height: 1.35,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
         );
@@ -126,7 +103,7 @@ class MatrimonialHomeView extends StatelessWidget {
     );
   }
 
-  void _openList(BuildContext context, MatrimonialListKind kind) {
+  void _qopenList(BuildContext context, MatrimonialListKind kind) {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => MatrimonialListsView(kind: kind)),

@@ -237,20 +237,22 @@ class ProfileDetailView extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => store.toggleShortlist(profile),
-                      icon: Icon(shortlisted ? Icons.favorite : Icons.favorite_border),
-                      label: Text(shortlisted ? 'Shortlisted' : 'Shortlist'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFB45309),
-                        side: const BorderSide(color: Color(0xFFB45309)),
-                        minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  if (!sent) ...[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => store.toggleShortlist(profile),
+                        icon: Icon(shortlisted ? Icons.favorite : Icons.favorite_border),
+                        label: Text(shortlisted ? 'Shortlisted' : 'Shortlist'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFB45309),
+                          side: const BorderSide(color: Color(0xFFB45309)),
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
+                    const SizedBox(width: 12),
+                  ],
                   Expanded(
                     child: FilledButton.icon(
                       onPressed: sent
@@ -258,7 +260,11 @@ class ProfileDetailView extends StatelessWidget {
                           : () {
                               store.sendInterest(profile);
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Interest sent to ${profile.name}')),
+                                SnackBar(
+                                  content: Text('Interest sent to ${profile.name}'),
+                                  backgroundColor: const Color(0xFF1B8A4A),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
                               );
                             },
                       icon: const Icon(Icons.send_outlined, size: 18),

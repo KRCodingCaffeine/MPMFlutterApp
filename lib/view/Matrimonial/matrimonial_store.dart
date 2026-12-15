@@ -36,8 +36,27 @@ class MatrimonialBiodata {
     this.familyType = '',
     this.aboutFamily = '',
     this.education = '',
+    this.graduation = '',
+    this.graduationCollege = '',
+    this.graduationStatus = '',
+    this.additionalGraduation = '',
+    this.additionalGraduationCollege = '',
+    this.additionalGraduationStatus = '',
+    this.masters = '',
+    this.mastersCollege = '',
+    this.mastersStatus = '',
+    this.additionalMasters = '',
+    this.additionalMastersCollege = '',
+    this.additionalMastersStatus = '',
+    this.phd = '',
+    this.phdCollege = '',
+    this.phdStatus = '',
+    this.professionalCourse = '',
+    this.professionalCollege = '',
+    this.professionalStatus = '',
     this.occupation = '',
     this.company = '',
+    this.natureOfBusiness = '',
     this.income = '',
     this.workCity = '',
     this.prefAgeFrom = '',
@@ -47,7 +66,32 @@ class MatrimonialBiodata {
     this.prefOccupation = '',
     this.prefLocation = '',
     this.prefMarital = '',
-  });
+    this.chachaFamily = '',
+    this.nanihalFamily = '',
+    this.mamaFamily = '',
+    this.residenceAddress = '',
+    this.residenceAddressLine2 = '',
+    this.residencePincode = '',
+    this.residenceCity = '',
+    this.residenceState = '',
+    this.referenceOneName = '',
+    this.referenceOneMobile = '',
+    this.referenceOneRelation = '',
+    this.referenceTwoName = '',
+    this.referenceTwoMobile = '',
+    this.referenceTwoRelation = '',
+    FamilyDetails? familyDetails,
+    List<BiodataRelative>? siblings,
+    List<BiodataRelative>? paternalRelatives,
+    NanihalDetails? nanihalDetails,
+    List<BiodataRelative>? maternalRelatives,
+    List<BiodataReference>? references,
+  }) : familyDetails = familyDetails ?? FamilyDetails(),
+       siblings = siblings ?? const [],
+       paternalRelatives = paternalRelatives ?? const [],
+       nanihalDetails = nanihalDetails ?? NanihalDetails(),
+       maternalRelatives = maternalRelatives ?? const [],
+       references = references ?? const [];
 
   String? photoPath;
   List<String> photoPaths;
@@ -81,8 +125,27 @@ class MatrimonialBiodata {
   String familyType;
   String aboutFamily;
   String education;
+  String graduation;
+  String graduationCollege;
+  String graduationStatus;
+  String additionalGraduation;
+  String additionalGraduationCollege;
+  String additionalGraduationStatus;
+  String masters;
+  String mastersCollege;
+  String mastersStatus;
+  String additionalMasters;
+  String additionalMastersCollege;
+  String additionalMastersStatus;
+  String phd;
+  String phdCollege;
+  String phdStatus;
+  String professionalCourse;
+  String professionalCollege;
+  String professionalStatus;
   String occupation;
   String company;
+  String natureOfBusiness;
   String income;
   String workCity;
   String prefAgeFrom;
@@ -92,6 +155,26 @@ class MatrimonialBiodata {
   String prefOccupation;
   String prefLocation;
   String prefMarital;
+  String chachaFamily;
+  String nanihalFamily;
+  String mamaFamily;
+  String residenceAddress;
+  String residenceAddressLine2;
+  String residencePincode;
+  String residenceCity;
+  String residenceState;
+  String referenceOneName;
+  String referenceOneMobile;
+  String referenceOneRelation;
+  String referenceTwoName;
+  String referenceTwoMobile;
+  String referenceTwoRelation;
+  FamilyDetails familyDetails;
+  List<BiodataRelative> siblings;
+  List<BiodataRelative> paternalRelatives;
+  NanihalDetails nanihalDetails;
+  List<BiodataRelative> maternalRelatives;
+  List<BiodataReference> references;
 
   String get heightLabel {
     final parts = [heightFeet, heightInches].where((part) => part.trim().isNotEmpty);
@@ -114,6 +197,176 @@ class MatrimonialBiodata {
       years--;
     }
     return years;
+  }
+}
+
+class FamilyDetails {
+  FamilyDetails({
+    this.nativePlace = '',
+    this.nativeState = '',
+    this.structure = '',
+    this.daddyName = '',
+    this.daddyOccupation = '',
+    this.daddyMobile = '',
+    this.daddyAddress = '',
+    this.daddyCity = '',
+    this.fatherName = '',
+    this.fatherMobile = '',
+    this.fatherAddress = '',
+    this.fatherCity = '',
+    this.fatherOccupation = '',
+    this.fatherCompany = '',
+    this.fatherNature = '',
+    this.fatherLocation = '',
+    this.motherName = '',
+    this.motherOccupation = '',
+    this.motherMobile = '',
+  });
+
+  String nativePlace;
+  String nativeState;
+  String structure;
+  String daddyName;
+  String daddyOccupation;
+  String daddyMobile;
+  String daddyAddress;
+  String daddyCity;
+  String fatherName;
+  String fatherMobile;
+  String fatherAddress;
+  String fatherCity;
+  String fatherOccupation;
+  String fatherCompany;
+  String fatherNature;
+  String fatherLocation;
+  String motherName;
+  String motherOccupation;
+  String motherMobile;
+
+  FamilyDetails copy() {
+    return FamilyDetails(
+      nativePlace: nativePlace,
+      nativeState: nativeState,
+      structure: structure,
+      daddyName: daddyName,
+      daddyOccupation: daddyOccupation,
+      daddyMobile: daddyMobile,
+      daddyAddress: daddyAddress,
+      daddyCity: daddyCity,
+      fatherName: fatherName,
+      fatherMobile: fatherMobile,
+      fatherAddress: fatherAddress,
+      fatherCity: fatherCity,
+      fatherOccupation: fatherOccupation,
+      fatherCompany: fatherCompany,
+      fatherNature: fatherNature,
+      fatherLocation: fatherLocation,
+      motherName: motherName,
+      motherOccupation: motherOccupation,
+      motherMobile: motherMobile,
+    );
+  }
+}
+
+class BiodataRelative {
+  BiodataRelative({
+    this.relation = '',
+    this.name = '',
+    this.location = '',
+    this.mobile = '',
+    this.occupation = '',
+    this.spouseName = '',
+    this.spouseLocation = '',
+    this.spouseMobile = '',
+  });
+
+  String relation;
+  String name;
+  String location;
+  String mobile;
+  String occupation;
+  String spouseName;
+  String spouseLocation;
+  String spouseMobile;
+
+  BiodataRelative copy() {
+    return BiodataRelative(
+      relation: relation,
+      name: name,
+      location: location,
+      mobile: mobile,
+      occupation: occupation,
+      spouseName: spouseName,
+      spouseLocation: spouseLocation,
+      spouseMobile: spouseMobile,
+    );
+  }
+}
+
+class NanihalDetails {
+  NanihalDetails({
+    this.maternalSurname = '',
+    this.nativePlace = '',
+    this.nativeState = '',
+    this.nanajiName = '',
+    this.nanajiOccupation = '',
+    this.nanajiMobile = '',
+    this.nanajiAddress = '',
+    this.nanajiCity = '',
+    this.nanijiName = '',
+    this.nanijiOccupation = '',
+    this.nanijiMobile = '',
+  });
+
+  String maternalSurname;
+  String nativePlace;
+  String nativeState;
+  String nanajiName;
+  String nanajiOccupation;
+  String nanajiMobile;
+  String nanajiAddress;
+  String nanajiCity;
+  String nanijiName;
+  String nanijiOccupation;
+  String nanijiMobile;
+
+  NanihalDetails copy() {
+    return NanihalDetails(
+      maternalSurname: maternalSurname,
+      nativePlace: nativePlace,
+      nativeState: nativeState,
+      nanajiName: nanajiName,
+      nanajiOccupation: nanajiOccupation,
+      nanajiMobile: nanajiMobile,
+      nanajiAddress: nanajiAddress,
+      nanajiCity: nanajiCity,
+      nanijiName: nanijiName,
+      nanijiOccupation: nanijiOccupation,
+      nanijiMobile: nanijiMobile,
+    );
+  }
+}
+
+class BiodataReference {
+  BiodataReference({
+    this.name = '',
+    this.mobile = '',
+    this.email = '',
+    this.relationship = '',
+  });
+
+  String name;
+  String mobile;
+  String email;
+  String relationship;
+
+  BiodataReference copy() {
+    return BiodataReference(
+      name: name,
+      mobile: mobile,
+      email: email,
+      relationship: relationship,
+    );
   }
 }
 

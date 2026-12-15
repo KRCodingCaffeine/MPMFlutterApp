@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import 'package:mpm/utils/images.dart';
-import 'package:mpm/view/Matrimonial/create_biodata_view.dart';
+import 'package:mpm/view/Matrimonial/Biodata/create_biodata_view.dart';
 import 'package:mpm/view/Matrimonial/matrimonial_store.dart';
 import 'package:mpm/view/Matrimonial/matrimonial_theme.dart';
 
