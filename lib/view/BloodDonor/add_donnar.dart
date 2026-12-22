@@ -89,59 +89,47 @@ class _AddDonnarViewState extends State<AddDonnarView> {
         ),
       ),
       body: Obx(() {
-        final fields = <MapEntry<String, String>>[
-          MapEntry('First name', _text(_profile.firstName.value)),
-          MapEntry('Middle name', _text(_profile.middleName.value)),
-          MapEntry('Surname', _text(_profile.surName.value)),
-          MapEntry('Mobile number', _text(_profile.mobileNumber.value)),
-          MapEntry('WhatsApp number', _text(_profile.whatsAppNumber.value)),
-          MapEntry('Email', _text(_profile.email.value)),
-          MapEntry('Blood Group', _text(_profile.bloodGroup.value)),
-          MapEntry('Member Zone', _zone()),
-        ];
-
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Text(
-              'These details are taken from your member profile. Do you want to become a blood donor?',
-              style: TextStyle(fontSize: 14, height: 1.4),
-            ),
-            const SizedBox(height: 16),
-            ...fields.map(
-              (field) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _DetailField(label: field.key, value: field.value),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                'Blood Donor is for members who want to help when someone needs blood.\n\n'
+                'If you become a donor, your blood group and contact details can be shown to members who are looking for a donor.\n\n'
+                'A member in need will first enter the required blood group, hospital name and hospital location, then message donors from the list.\n\n'
+                'Register only if you are willing to be contacted for blood donation.',
+                style: TextStyle(fontSize: 14, height: 1.45),
               ),
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.black87,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: const Text('No'),
-                  ),
+            const SizedBox(height: 20),
+            const Text(
+              'Are you want to become a donor?',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.4),
+            ),
+            const SizedBox(height: 16),
+            _DetailField(
+              label: 'Blood Group',
+              value: _text(_profile.bloodGroup.value),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _confirm,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: logoColor,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _confirm,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: logoColor,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: const Text('Yes'),
-                  ),
-                ),
-              ],
+                child: const Text('Yes'),
+              ),
             ),
           ],
         );

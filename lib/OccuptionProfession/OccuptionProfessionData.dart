@@ -3,8 +3,8 @@ class OccuptionProfessionData {
   String? occupationId;
   String? name;
   String? status;
-  Null? createdAt;
-  Null? updatedAt;
+  String? createdAt;
+  String? updatedAt;
 
   OccuptionProfessionData(
       {this.id,
@@ -15,12 +15,12 @@ class OccuptionProfessionData {
         this.updatedAt});
 
   OccuptionProfessionData.fromJson(Map<String, dynamic> json) {
-    id = json['id'];
-    occupationId = json['occupation_id'];
-    name = json['name'];
-    status = json['status'];
-    createdAt = json['created_at'];
-    updatedAt = json['updated_at'];
+    id = json['id']?.toString();
+    occupationId = json['occupation_id']?.toString();
+    name = json['name']?.toString();
+    status = json['status']?.toString();
+    createdAt = json['created_at']?.toString();
+    updatedAt = json['updated_at']?.toString();
   }
 
   Map<String, dynamic> toJson() {

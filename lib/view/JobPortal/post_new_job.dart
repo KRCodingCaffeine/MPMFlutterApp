@@ -13,6 +13,7 @@ import 'package:mpm/repository/JobPortal/UploadJobProfileDocumentRepo/upload_job
 import 'package:mpm/utils/Session.dart';
 import 'package:mpm/utils/color_helper.dart';
 import 'package:mpm/utils/color_resources.dart';
+import 'package:mpm/view/JobPortal/register_for_recruiter.dart';
 import 'package:mpm/view_model/controller/dashboard/NewMemberController.dart';
 import 'package:mpm/view_model/controller/updateprofile/UdateProfileController.dart';
 
@@ -68,6 +69,10 @@ class _PostNewJobState extends State<PostNewJob> {
   final List<String> jobTypes = ['Full-time', 'Part-time', 'Internship'];
   final List<String> workModes = ['On-site', 'Work From Home', 'Hybrid'];
   final FocusNode vacancyFocusNode = FocusNode();
+  final Color _brandColor =
+      ColorHelperClass.getColorFromHex(ColorResources.logo_color);
+  final Color _redColor =
+      ColorHelperClass.getColorFromHex(ColorResources.red_color);
 
   @override
   void initState() {
@@ -388,176 +393,293 @@ class _PostNewJobState extends State<PostNewJob> {
 
   Widget _buildForm() {
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(
-          children: [
-            const SizedBox(height: 20),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          _buildRecruiterHint(),
+          if (isLoadingBusiness) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(minHeight: 2),
+          ],
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: Column(
+              children: [
+                if (_shouldShowCompanyNameInput())
+                  _buildTextField(
+                    "Company Name *",
+                    controller: companyController,
+                    hint: "Enter company / business name",
+                    onChanged: (_) => setState(() {}),
+                  )
+                else
+                  _buildBusinessDropdown(
+                    label: "Company Name *",
+                    selectedValue: selectedBusinessId ?? "",
+                  ),
+                _buildTextField(
+                  "Job Title *",
+                  controller: titleController,
+                  hint: "e.g. Software Engineer",
+                  onChanged: (_) => setState(() {}),
+                ),
+                _buildTextField(
+                  "Brief Job Description *",
+                  controller: descriptionController,
+                  hint: "Enter responsibilities and requirements",
+                  maxLines: 4,
+                  onChanged: (_) => setState(() {}),
+                ),
+                _buildStateDropdown(
+                  label: "State *",
+                  onSelectionChanged: () => setState(() {}),
+                ),
+                _buildCityDropdown(
+                  label: "City *",
+                  onSelectionChanged: () => setState(() {}),
+                ),
+                _buildAreaFieldForSelectedCity(),
+                _buildDropdown(
+                  label: "Salary Visible *",
+                  items: const ["Yes", "No"],
+                  selectedValue: salaryVisible == "1" ? "Yes" : "No",
+                  onChanged: (val) {
+                    setState(() {
+                      salaryVisible = val == "Yes" ? "1" : "0";
+                      if (salaryVisible == "0") {
+                        salaryMinController.clear();
+                        salaryMaxController.clear();
+                      }
+                    });
+                  },
+                ),
+                if (salaryVisible == "1") ...[
+                  _buildTextField(
+                    "Salary Minimum",
+                    controller: salaryMinController,
+                    hint: "e.g. 25000",
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  _buildTextField(
+                    "Salary Maximum",
+                    controller: salaryMaxController,
+                    hint: "e.g. 50000",
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    onChanged: (_) => setState(() {}),
+                    errorText: _maximumLowerThanMinimumError(
+                      salaryMinController.text,
+                      salaryMaxController.text,
+                    ),
+                  ),
+                ],
+                _buildTextField(
+                  "Minimum Experience (Years)",
+                  controller: experienceMinController,
+                  hint: "e.g. 1",
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
+                  onChanged: (_) => setState(() {}),
+                ),
+                _buildTextField(
+                  "Maximum Experience (Years)",
+                  controller: experienceMaxController,
+                  hint: "e.g. 5",
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
+                  onChanged: (_) => setState(() {}),
+                  errorText: _maximumLowerThanMinimumError(
+                    experienceMinController.text,
+                    experienceMaxController.text,
+                  ),
+                ),
+                _buildTextField(
+                  "Number of Vacancies *",
+                  controller: vacancyController,
+                  hint: "e.g. 3",
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(3),
+                  ],
+                  focusNode: vacancyFocusNode,
+                  onChanged: (value) {
+                    setState(() {});
+                    if (value.length == 2) {
+                      FocusScope.of(context).unfocus();
+                    }
+                  },
+                  errorText: _vacancyCountError(),
+                ),
+                themedDatePickerField(
+                  context: context,
+                  label: "Last Date to Apply",
+                  hint: "Select last application date",
+                  controller: lastDateController,
+                  onChanged: () => setState(() {}),
+                ),
+                _buildDropdown(
+                  label: "Job Type *",
+                  items: jobTypes,
+                  selectedValue: selectedJobType,
+                  onChanged: (val) {
+                    setState(() {
+                      selectedJobType = val;
+                      if (selectedJobType != "Internship") {
+                        internshipPeriodController.clear();
+                      }
+                    });
+                  },
+                ),
+                if (selectedJobType == "Internship")
+                  _buildTextField(
+                    "Internship Time Period",
+                    controller: internshipPeriodController,
+                    hint: "e.g. 3 Months",
+                    onChanged: (_) => setState(() {}),
+                  ),
+                _buildDropdown(
+                  label: "Work Mode *",
+                  items: workModes,
+                  selectedValue: selectedWorkMode,
+                  onChanged: (val) {
+                    setState(() => selectedWorkMode = val);
+                  },
+                ),
+                buildJobSummaryUploadField(
+                  context: context,
+                  file: jobSummaryFile,
+                  buttonText: "Upload Job Description *",
+                  onPick: () {
+                    _showImagePicker(context, (file) {
+                      setState(() => jobSummaryFile = file);
+                    });
+                  },
+                  onRemove: () {
+                    setState(() => jobSummaryFile = null);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecruiterHint() {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const RegisterForRecruiter(),
+            ),
+          );
+        },
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEEF4FF),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFBFD3F5)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline, color: Colors.blue.shade800, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_shouldShowCompanyNameInput())
-                      _buildTextField(
-                        "Company Name *",
-                        controller: companyController,
-                        onChanged: (_) => setState(() {}),
-                      )
-                    else
-                      _buildBusinessDropdown(
-                        label: "Company Name *",
-                        selectedValue: selectedBusinessId ?? "",
-                      ),
-                    const SizedBox(height: 20),
-                    _buildTextField(
-                      "Job Title *",
-                      controller: titleController,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: 20),
-                    _buildTextField(
-                      "Brief Job Description *",
-                      controller: descriptionController,
-                      maxLines: 3,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: 20),
-                    _buildStateDropdown(
-                      label: "State *",
-                      onSelectionChanged: () => setState(() {}),
-                    ),
-                    _buildCityDropdown(
-                      label: "City *",
-                      onSelectionChanged: () => setState(() {}),
-                    ),
-                    _buildAreaFieldForSelectedCity(),
-                    _buildDropdown(
-                      label: "Salary Visible *",
-                      items: const ["Yes", "No"],
-                      selectedValue: salaryVisible == "1" ? "Yes" : "No",
-                      onChanged: (val) {
-                        setState(() {
-                          salaryVisible = val == "Yes" ? "1" : "0";
-                          if (salaryVisible == "0") {
-                            salaryMinController.clear();
-                            salaryMaxController.clear();
-                          }
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    if (salaryVisible == "1") ...[
-                      _buildTextField(
-                        "Salary Minimum",
-                        controller: salaryMinController,
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      const SizedBox(height: 20),
-                      _buildTextField(
-                        "Salary Maximum",
-                        controller: salaryMaxController,
-                        onChanged: (_) => setState(() {}),
-                        errorText: _maximumLowerThanMinimumError(
-                          salaryMinController.text,
-                          salaryMaxController.text,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                    ],
-                    _buildTextField(
-                      "Minimum Experience (Years)",
-                      controller: experienceMinController,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: 20),
-                    _buildTextField(
-                      "Maximum Experience (Years)",
-                      controller: experienceMaxController,
-                      onChanged: (_) => setState(() {}),
-                      errorText: _maximumLowerThanMinimumError(
-                        experienceMinController.text,
-                        experienceMaxController.text,
+                    Text(
+                      "Complete recruiter registration first",
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: Colors.blue.shade900,
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    _buildTextField(
-                      "Number of Vacancies *",
-                      controller: vacancyController,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(3),
-                      ],
-                      focusNode: vacancyFocusNode,
-                      onChanged: (value) {
-                        setState(() {});
-                        if (value.length == 2) {
-                          FocusScope.of(context).unfocus();
-                        }
-                      },
-                      errorText: _vacancyCountError(),
-                    ),
-                    const SizedBox(height: 20),
-                    themedDatePickerField(
-                      context: context,
-                      label: "Last Date to Apply",
-                      hint: "Select last date",
-                      controller: lastDateController,
-                      onChanged: () => setState(() {}),
-                    ),
-                    const SizedBox(height: 20),
-                    _buildDropdown(
-                      label: "Job Type *",
-                      items: jobTypes,
-                      selectedValue: selectedJobType,
-                      onChanged: (val) {
-                        setState(() {
-                          selectedJobType = val;
-                          if (selectedJobType != "Internship") {
-                            internshipPeriodController.clear();
-                          }
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    if (selectedJobType == "Internship") ...[
-                      _buildTextField(
-                        "Internship Time Period",
-                        controller: internshipPeriodController,
+                    const SizedBox(height: 4),
+                    Text(
+                      "Before publishing this vacancy, please update Register for Recruiter. Confirm whether you are hiring personally or nominating company staff so applications are directed to the authorised contact.",
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.4,
+                        color: Colors.blue.shade800,
                       ),
-                      const SizedBox(height: 20),
-                    ],
-                    _buildDropdown(
-                      label: "Work Mode *",
-                      items: workModes,
-                      selectedValue: selectedWorkMode,
-                      onChanged: (val) {
-                        setState(() => selectedWorkMode = val);
-                      },
                     ),
-                    const SizedBox(height: 20),
-                    buildJobSummaryUploadField(
-                      context: context,
-                      file: jobSummaryFile,
-                      buttonText: "Upload Job Description *",
-                      onPick: () {
-                        _showImagePicker(context, (file) {
-                          setState(() => jobSummaryFile = file);
-                        });
-                      },
-                      onRemove: () {
-                        setState(() => jobSummaryFile = null);
-                      },
+                    const SizedBox(height: 6),
+                    Text(
+                      "Tap to update recruiter registration",
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.blue.shade900,
+                      ),
                     ),
-                    const SizedBox(height: 40),
                   ],
                 ),
               ),
-            ),
-          ],
+              Icon(Icons.chevron_right, color: Colors.blue.shade800),
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  InputDecoration _fieldDecoration({
+    required String label,
+    String? hint,
+    String? errorText,
+  }) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: Colors.grey.shade300),
+    );
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+      errorText: errorText,
+      errorMaxLines: 2,
+      filled: true,
+      fillColor: Colors.white,
+      border: border,
+      enabledBorder: border,
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: _redColor, width: 1.2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Colors.red),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      labelStyle: const TextStyle(color: Colors.black87),
     );
   }
 
@@ -606,7 +728,13 @@ class _PostNewJobState extends State<PostNewJob> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text("Submit"),
+                    : const Text(
+                        "Submit",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
               ),
             ),
           ],
@@ -625,40 +753,32 @@ class _PostNewJobState extends State<PostNewJob> {
     FocusNode? focusNode,
     TextInputAction textInputAction = TextInputAction.next,
     String? errorText,
+    String? hint,
   }) {
-    return TextField(
-      controller: controller,
-      focusNode: focusNode,
-      maxLines: maxLines,
-      onChanged: onChanged,
-      keyboardType: keyboardType,
-      inputFormatters: inputFormatters,
-      textInputAction: textInputAction,
-      decoration: InputDecoration(
-        labelText: label,
-        errorText: errorText,
-        errorMaxLines: 2,
-        border: const OutlineInputBorder(
-          borderSide: BorderSide(color: Colors.black),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        maxLines: maxLines,
+        onChanged: onChanged,
+        keyboardType: keyboardType,
+        inputFormatters: inputFormatters,
+        textInputAction: textInputAction,
+        decoration: _fieldDecoration(
+          label: label,
+          hint: hint,
+          errorText: errorText,
         ),
-        enabledBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Colors.black),
-        ),
-        focusedBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Colors.black38, width: 1),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-        labelStyle: const TextStyle(color: Colors.black),
       ),
     );
   }
 
   Widget _buildAreaFieldForSelectedCity() {
-    return Column(
-      children: [
-        _buildTextField("Area *", controller: areaController),
-        const SizedBox(height: 20),
-      ],
+    return _buildTextField(
+      "Area",
+      controller: areaController,
+      hint: "Enter area name",
     );
   }
 
@@ -668,43 +788,29 @@ class _PostNewJobState extends State<PostNewJob> {
     required String selectedValue,
     required Function(String) onChanged,
   }) {
-    return Column(
-      children: [
-        InputDecorator(
-          decoration: InputDecoration(
-            labelText: label,
-            border: const OutlineInputBorder(
-              borderSide: BorderSide(color: Colors.black),
-            ),
-            enabledBorder: const OutlineInputBorder(
-              borderSide: BorderSide(color: Colors.black),
-            ),
-            focusedBorder: const OutlineInputBorder(
-              borderSide: BorderSide(color: Colors.black38, width: 1),
-            ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-            labelStyle: const TextStyle(color: Colors.black),
-          ),
-          isEmpty: selectedValue.isEmpty,
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              dropdownColor: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              isExpanded: true,
-              value: selectedValue.isEmpty ? null : selectedValue,
-              items: items.map((item) {
-                return DropdownMenuItem<String>(
-                  value: item,
-                  child: Text(item, style: const TextStyle(fontSize: 14)),
-                );
-              }).toList(),
-              onChanged: (val) {
-                if (val != null) onChanged(val);
-              },
-            ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: InputDecorator(
+        decoration: _fieldDecoration(label: label),
+        isEmpty: selectedValue.isEmpty,
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            dropdownColor: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            isExpanded: true,
+            value: selectedValue.isEmpty ? null : selectedValue,
+            items: items.map((item) {
+              return DropdownMenuItem<String>(
+                value: item,
+                child: Text(item, style: const TextStyle(fontSize: 14)),
+              );
+            }).toList(),
+            onChanged: (val) {
+              if (val != null) onChanged(val);
+            },
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -712,21 +818,10 @@ class _PostNewJobState extends State<PostNewJob> {
     required String label,
     required String selectedValue,
   }) {
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(
-          borderSide: BorderSide(color: Colors.black),
-        ),
-        enabledBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Colors.black),
-        ),
-        focusedBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Colors.black38, width: 1),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-        labelStyle: const TextStyle(color: Colors.black),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: InputDecorator(
+        decoration: _fieldDecoration(label: label),
       isEmpty: selectedValue.isEmpty,
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
@@ -762,6 +857,7 @@ class _PostNewJobState extends State<PostNewJob> {
             _selectStateAndCityByName(businessCityName);
           },
         ),
+      ),
       ),
     );
   }
@@ -818,50 +914,35 @@ class _PostNewJobState extends State<PostNewJob> {
         (state) => state.id.toString() == selectedState,
       );
 
-      return Column(
-        children: [
-          InputDecorator(
-            decoration: InputDecoration(
-              labelText: label,
-              border: const OutlineInputBorder(
-                borderSide: BorderSide(color: Colors.black),
-              ),
-              enabledBorder: const OutlineInputBorder(
-                borderSide: BorderSide(color: Colors.black),
-              ),
-              focusedBorder: const OutlineInputBorder(
-                borderSide: BorderSide(color: Colors.black38, width: 1),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              labelStyle: const TextStyle(color: Colors.black),
-            ),
-            isEmpty: !hasSelectedState,
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                dropdownColor: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                isExpanded: true,
-                value: hasSelectedState ? selectedState : null,
-                items: regiController.stateList.map((StateData state) {
-                  return DropdownMenuItem<String>(
-                    value: state.id.toString(),
-                    child: Text(state.stateName ?? "Unknown"),
-                  );
-                }).toList(),
-                onChanged: (val) async {
-                  if (val == null) return;
-                  regiController.setSelectedState(val);
-                  regiController.setSelectedCity("");
-                  areaController.clear();
-                  onSelectionChanged?.call();
-                  await regiController.getCityByState(val);
-                  onSelectionChanged?.call();
-                },
-              ),
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: InputDecorator(
+          decoration: _fieldDecoration(label: label),
+          isEmpty: !hasSelectedState,
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              dropdownColor: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              isExpanded: true,
+              value: hasSelectedState ? selectedState : null,
+              items: regiController.stateList.map((StateData state) {
+                return DropdownMenuItem<String>(
+                  value: state.id.toString(),
+                  child: Text(state.stateName ?? "Unknown"),
+                );
+              }).toList(),
+              onChanged: (val) async {
+                if (val == null) return;
+                regiController.setSelectedState(val);
+                regiController.setSelectedCity("");
+                areaController.clear();
+                onSelectionChanged?.call();
+                await regiController.getCityByState(val);
+                onSelectionChanged?.call();
+              },
             ),
           ),
-          const SizedBox(height: 20),
-        ],
+        ),
       );
     });
   }
@@ -882,61 +963,56 @@ class _PostNewJobState extends State<PostNewJob> {
           cities.any((city) => city.id.toString() == selectedCity);
 
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InputDecorator(
-            decoration: InputDecoration(
-              labelText: label,
-              border: const OutlineInputBorder(
-                borderSide: BorderSide(color: Colors.black),
-              ),
-              enabledBorder: const OutlineInputBorder(
-                borderSide: BorderSide(color: Colors.black),
-              ),
-              focusedBorder: const OutlineInputBorder(
-                borderSide: BorderSide(color: Colors.black38, width: 1),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              labelStyle: const TextStyle(color: Colors.black),
-            ),
-            isEmpty: false,
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                dropdownColor: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                isExpanded: true,
-                hint: Text(
-                  hasState ? "Select city" : "Select state first",
-                  style: const TextStyle(fontSize: 14),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: InputDecorator(
+              decoration: _fieldDecoration(label: label),
+              isEmpty: !hasSelectedCity,
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  dropdownColor: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  isExpanded: true,
+                  hint: Text(
+                    hasState ? "Select city" : "Select state first",
+                    style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
+                  ),
+                  value: hasSelectedCity ? selectedCity : null,
+                  items: cities.map((CityData city) {
+                    return DropdownMenuItem<String>(
+                      value: city.id.toString(),
+                      child: Text(city.cityName ?? "Unknown"),
+                    );
+                  }).toList(),
+                  onChanged: cities.isEmpty
+                      ? null
+                      : (val) {
+                          if (val != null) {
+                            regiController.setSelectedCity(val);
+                            areaController.clear();
+                            onSelectionChanged?.call();
+                          }
+                        },
                 ),
-                value: hasSelectedCity ? selectedCity : null,
-                items: cities.map((CityData city) {
-                  return DropdownMenuItem<String>(
-                    value: city.id.toString(),
-                    child: Text(city.cityName ?? "Unknown"),
-                  );
-                }).toList(),
-                onChanged: cities.isEmpty
-                    ? null
-                    : (val) {
-                        if (val != null) {
-                          regiController.setSelectedCity(val);
-                          areaController.clear();
-                          onSelectionChanged?.call();
-                        }
-                      },
               ),
             ),
           ),
+          if (isLoadingCities)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
           if (hasState &&
               regiController.rxStatusCityLoading.value == Status.ERROR)
             const Padding(
-              padding: EdgeInsets.only(top: 6, left: 4),
+              padding: EdgeInsets.only(bottom: 14, left: 4),
               child: Text(
                 "Failed to load city",
                 style: TextStyle(color: Colors.red, fontSize: 12),
               ),
             ),
-          const SizedBox(height: 20),
         ],
       );
     });
@@ -949,25 +1025,13 @@ class _PostNewJobState extends State<PostNewJob> {
     required TextEditingController controller,
     VoidCallback? onChanged,
   }) {
-    return SizedBox(
-      width: double.infinity,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
         readOnly: true,
         controller: controller,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          border: const OutlineInputBorder(
-            borderSide: BorderSide(color: Colors.black),
-          ),
-          enabledBorder: const OutlineInputBorder(
-            borderSide: BorderSide(color: Colors.black),
-          ),
-          focusedBorder: const OutlineInputBorder(
-            borderSide: BorderSide(color: Colors.black38, width: 1),
-          ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-          labelStyle: const TextStyle(color: Colors.black),
+        decoration: _fieldDecoration(label: label, hint: hint).copyWith(
+          suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
         ),
         onTap: () async {
           DateTime now = DateTime.now();
@@ -1067,6 +1131,13 @@ class _PostNewJobState extends State<PostNewJob> {
               style: const TextStyle(color: Colors.red, fontSize: 12),
             ),
           ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 6),
+          child: Text(
+            "Upload a clear image of the job description. JPG or PNG recommended.",
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          ),
+        ),
       ],
     );
   }
@@ -1091,7 +1162,7 @@ class _PostNewJobState extends State<PostNewJob> {
                 const Padding(
                   padding: EdgeInsets.all(12),
                   child: Text(
-                    "Upload Job Summary",
+                    "Upload Job Description",
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -1140,10 +1211,9 @@ class _PostNewJobState extends State<PostNewJob> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF5F6FA),
       appBar: AppBar(
-        backgroundColor:
-            ColorHelperClass.getColorFromHex(ColorResources.logo_color),
+        backgroundColor: _brandColor,
         iconTheme: const IconThemeData(color: Colors.white),
         title: const Text(
           "Post New Job",

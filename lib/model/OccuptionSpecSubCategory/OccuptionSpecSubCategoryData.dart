@@ -16,12 +16,17 @@ class OccuptionSpecSubCategoryData {
   });
 
   OccuptionSpecSubCategoryData.fromJson(Map<String, dynamic> json) {
-    specializationSubCategoryId = json['occupation_specialization_sub_category_id'];
-    specializationId = json['occupation_specialization_id'];
-    specializationSubCategoryName = json['specialization_sub_category_name'];
-    status = json['status'];
-    createdAt = json['created_at'];
-    updatedAt = json['updated_at'];
+    specializationSubCategoryId =
+        (json['occupation_specialization_sub_category_id'] ?? json['id'])
+            ?.toString();
+    specializationId = json['occupation_specialization_id']?.toString();
+    specializationSubCategoryName = (json['specialization_sub_category_name'] ??
+            json['name'] ??
+            json['sub_category_name'])
+        ?.toString();
+    status = json['status']?.toString();
+    createdAt = json['created_at']?.toString();
+    updatedAt = json['updated_at']?.toString();
   }
 
   Map<String, dynamic> toJson() {

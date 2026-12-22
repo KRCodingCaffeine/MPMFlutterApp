@@ -172,6 +172,8 @@ class Urls {
 
   // Job Portal
   static const String update_job_portal_role_url = base_url+"api/member_job/update_job_portal_role";
+  static const String get_recruiter_registration_url = base_url+"api/member_job/get_recruiter_registration";
+  static const String register_for_recruiter_url = base_url+"api/member_job/register_for_recruiter";
   static const String get_occupations_by_member_id_url = base_url+"api/member_job/get_occupations_by_member_id";
   static const String get_qualifications_by_member_id_url = base_url+"api/member_job/get_qualifications_by_member_id";
   static const String add_job_url = base_url+"api/member_job/add_job";

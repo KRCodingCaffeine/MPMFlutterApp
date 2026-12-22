@@ -5,8 +5,8 @@ class OccuptionSpecData{
   String? occupationProfessionId;
   String? name;
   String? status;
-  Null? createdAt;
-  Null? updatedAt;
+  String? createdAt;
+  String? updatedAt;
 
   OccuptionSpecData(
   {this.id,
@@ -23,8 +23,8 @@ class OccuptionSpecData{
   occupationProfessionId = json['occupation_profession_id']?.toString();
   name = json['name']?.toString();
   status = json['status']?.toString();
-  createdAt = json['created_at'];
-  updatedAt = json['updated_at'];
+  createdAt = json['created_at']?.toString();
+  updatedAt = json['updated_at']?.toString();
   }
 
   Map<String, dynamic> toJson() {

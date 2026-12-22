@@ -41,6 +41,7 @@ class DoctorListData {
   String? source;
   String? memberDoctorId;
   String? memberId;
+  String? memberCode;
   String? firstName;
   String? middleName;
   String? lastName;
@@ -61,6 +62,7 @@ class DoctorListData {
     source = json['source']?.toString();
     memberDoctorId = json['member_doctor_id']?.toString();
     memberId = json['member_id']?.toString();
+    memberCode = json['member_code']?.toString();
     firstName = json['first_name']?.toString();
     middleName = json['middle_name']?.toString();
     lastName = json['last_name']?.toString();

@@ -11,7 +11,7 @@ import 'package:mpm/model/Doctors/DoctorList/DoctorListModel.dart';
 import 'package:mpm/model/State/StateData.dart';
 import 'package:mpm/model/State/StateModelClass.dart';
 import 'package:mpm/model/OccupationSpec/OccuptionSpecData.dart';
-import 'package:mpm/model/OccuptionSpecSubSubCategory/OccuptionSpecSubSubCategoryData.dart';
+import 'package:mpm/model/OccuptionSpecSubCategory/OccuptionSpecSubCategoryData.dart';
 import 'package:mpm/model/city/CityData.dart';
 import 'package:mpm/model/city/CityModelClass.dart';
 import 'package:mpm/model/search/SearchData.dart';
@@ -35,8 +35,6 @@ class UtilityView extends StatefulWidget {
 
 class _UtilityViewState extends State<UtilityView> {
   List<Doctor> _allDoctors = [];
-  Set<String> _savedDoctors = {};
-  int _selectedTabIndex = 0;
   int? _doctorTopTab;
   String? _filterField;
   String? _filterSpeciality;
@@ -80,7 +78,7 @@ class _UtilityViewState extends State<UtilityView> {
             final subs = await _filterCatalogRepo.userOccutionSpectionSubCategoryApi(id);
             specialities = (subs.data ?? [])
                 .map((item) => (item.specializationSubCategoryName ?? '').trim())
-                .where((item) => item.isNotEmpty)
+                .where((item) => item.isNotEmpty && item.toLowerCase() != 'null')
                 .toSet()
                 .toList()
               ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
@@ -145,13 +143,13 @@ class _UtilityViewState extends State<UtilityView> {
       if (field.isNotEmpty && !fields.any((name) => _sameText(name, field))) {
         fields.add(field);
       }
-      final category = _cleanDoctorText(occupation.specializationSubCategoryName);
-      final subCategory = _cleanDoctorText(occupation.specializationSubSubCategoryName);
-      final speciality = category.isNotEmpty ? category : subCategory;
-      if (speciality.isNotEmpty &&
-          !specialities.any((name) => _sameText(name, speciality)) &&
-          !fields.any((name) => _sameText(name, speciality))) {
-        specialities.add(speciality);
+      for (final name in [
+        _cleanDoctorText(occupation.specializationSubCategoryName),
+        _cleanDoctorText(occupation.specializationSubSubCategoryName),
+      ]) {
+        if (name.isNotEmpty && !specialities.any((item) => _sameText(item, name))) {
+          specialities.add(name);
+        }
       }
       if (experience.isEmpty) {
         experience = _cleanDoctorText(occupation.occupationOtherName);
@@ -160,12 +158,15 @@ class _UtilityViewState extends State<UtilityView> {
 
     return Doctor(
       name: _doctorName(item),
+      memberCode: _cleanDoctorText(item.memberCode),
       specialty: fields.join(', '),
       category: specialities.isEmpty ? null : specialities.join(', '),
       fields: fields,
       specialities: specialities,
       mobileNumber: _cleanDoctorText(item.mobile),
-      imageUrl: _cleanDoctorText(item.profileImage),
+      imageUrl: _cleanDoctorText(item.profileImagePath?.isNotEmpty == true
+          ? item.profileImagePath
+          : item.profileImage),
       email: _cleanDoctorText(item.email),
       experience: experience,
       clinicName: _cleanDoctorText(office?.clinicName),
@@ -206,28 +207,6 @@ class _UtilityViewState extends State<UtilityView> {
     return text;
   }
 
-  void _toggleSaveDoctor(Doctor doctor) {
-    setState(() {
-      if (_savedDoctors.contains(doctor.name)) {
-        _savedDoctors.remove(doctor.name);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Removed ${doctor.name} from saved'),
-            backgroundColor: Colors.grey,
-          ),
-        );
-      } else {
-        _savedDoctors.add(doctor.name);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Saved ${doctor.name}'),
-            backgroundColor: ColorHelperClass.getColorFromHex(ColorResources.red_color),
-          ),
-        );
-      }
-    });
-  }
-
   // Opens the phone dialer with the doctor's number straight away
   Future<void> _callDoctor(Doctor doctor) async {
     final number = doctor.mobileNumber.replaceAll(RegExp(r'[^0-9+]'), '');
@@ -263,258 +242,210 @@ class _UtilityViewState extends State<UtilityView> {
 
   void _showDoctorDetails(Doctor doctor) {
     final themeColor = ColorHelperClass.getColorFromHex(ColorResources.red_color);
+    final field = doctor.specialty.trim();
+    final speciality = (doctor.category ?? '').trim();
+    final affiliation = doctor.affiliations.where((name) => name.trim().isNotEmpty).join(', ');
 
     showDialog(
       context: context,
       builder: (context) {
         return Dialog(
           backgroundColor: Colors.white,
-          insetPadding: const EdgeInsets.all(20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 420,
+              maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          Icon(Icons.person_outline, size: 22, color: themeColor),
-                          const SizedBox(width: 8),
+                      Icon(Icons.person_outline, size: 20, color: themeColor),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'View Profile',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1F2430),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.close, color: Color(0xFF8A9099)),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: Color(0xFFE6E8EC)),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Column(
+                      children: [
+                        _buildDoctorAvatar(doctor.imageUrl, size: 84),
+                        const SizedBox(height: 12),
+                        Text(
+                          doctor.name,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1F2430),
+                          ),
+                        ),
+                        if (doctor.memberCode.trim().isNotEmpty) ...[
+                          const SizedBox(height: 4),
                           Text(
-                            "Doctor Details",
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.black87,
+                            doctor.memberCode,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF8A9099),
                             ),
                           ),
                         ],
-                      ),
-                      const Spacer(),
-                      InkWell(
-                        onTap: () => Navigator.pop(context),
-                        child: Icon(Icons.close, size: 26, color: Colors.grey[600]),
-                      ),
-                    ],
+                        if (field.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          _buildCardTag(
+                            icon: _specialtyIcon(field),
+                            label: field,
+                            background: const Color(0xFFFFF1F2),
+                            foreground: themeColor,
+                          ),
+                        ],
+                        if (speciality.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            speciality,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: themeColor,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        if (affiliation.isNotEmpty)
+                          _profileDetailRow(
+                            icon: Icons.local_hospital_outlined,
+                            label: 'Affiliated with',
+                            value: affiliation,
+                            color: themeColor,
+                          ),
+                        if (doctor.mobileNumber.trim().isNotEmpty)
+                          _profileDetailRow(
+                            icon: Icons.phone_outlined,
+                            label: 'Mobile',
+                            value: doctor.mobileNumber,
+                            color: const Color(0xFF2E9E5B),
+                            onTap: () {
+                              Navigator.pop(context);
+                              _callDoctor(doctor);
+                            },
+                          ),
+                        if (doctor.email.trim().isNotEmpty)
+                          _profileDetailRow(
+                            icon: Icons.email_outlined,
+                            label: 'Email',
+                            value: doctor.email,
+                            color: themeColor,
+                          ),
+                        if (doctor.clinicName.trim().isNotEmpty)
+                          _profileDetailRow(
+                            icon: Icons.apartment_outlined,
+                            label: 'Clinic',
+                            value: doctor.clinicName,
+                            color: themeColor,
+                          ),
+                        if (doctor.address.trim().isNotEmpty)
+                          _profileDetailRow(
+                            icon: Icons.place_outlined,
+                            label: 'Address',
+                            value: doctor.address,
+                            color: themeColor,
+                          ),
+                        if (doctor.zone.trim().isNotEmpty)
+                          _profileDetailRow(
+                            icon: Icons.location_on_outlined,
+                            label: 'Zone',
+                            value: doctor.zone,
+                            color: themeColor,
+                          ),
+                        if (doctor.experience.trim().isNotEmpty)
+                          _profileDetailRow(
+                            icon: Icons.work_outline,
+                            label: 'Experience',
+                            value: doctor.experience,
+                            color: themeColor,
+                          ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  Divider(color: Colors.grey[300]),
-                  const SizedBox(height: 20),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Row(
                     children: [
                       Expanded(
-                        flex: 1,
-                        child: Column(
-                          children: [
-                            CircleAvatar(
-                              radius: 45,
-                              backgroundColor: Colors.grey[200],
-                              child: ClipOval(
-                                child: Image.network(
-                                  doctor.imageUrl,
-                                  fit: BoxFit.cover,
-                                  width: 90,
-                                  height: 90,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return Image.asset(
-                                      "assets/images/user3.png",
-                                      fit: BoxFit.cover,
-                                      width: 90,
-                                      height: 90,
-                                    );
-                                  },
-                                  loadingBuilder: (context, child, loadingProgress) {
-                                    if (loadingProgress == null) return child;
-                                    return Container(
-                                      color: Colors.red[50],
-                                      child: const Center(
-                                        child: SizedBox(
-                                          width: 30,
-                                          height: 30,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor: AlwaysStoppedAnimation<Color>(
-                                              Colors.red,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
+                        child: OutlinedButton.icon(
+                          onPressed: doctor.mobileNumber.trim().isEmpty
+                              ? null
+                              : () {
+                                  Navigator.pop(context);
+                                  _callDoctor(doctor);
+                                },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF2E9E5B),
+                            side: const BorderSide(color: Color(0xFF2E9E5B)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                            const SizedBox(height: 12),
-                            Text(
-                              doctor.name,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.black87,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.red[50],
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                doctor.specialty,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: themeColor,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Icon(Icons.location_on_outlined, size: 16, color: themeColor),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    doctor.zone,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 14, color: Colors.black87),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Divider(color: Colors.grey[300]),
-                            const SizedBox(height: 12),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              children: [
-                                Icon(Icons.phone, size: 16, color: themeColor),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    doctor.mobileNumber,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(fontSize: 14, color: Colors.black87),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.email_outlined, size: 16, color: themeColor),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    doctor.email,
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(fontSize: 14, color: Colors.black87),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.star, size: 16, color: Colors.amber),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    doctor.experience,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(fontSize: 14, color: Colors.black87),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                          ),
+                          icon: const Icon(Icons.phone_outlined, size: 18),
+                          label: const Text(
+                            'Call',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 20),
+                      const SizedBox(width: 10),
                       Expanded(
-                        flex: 2,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              doctor.clinicName,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.black87,
-                              ),
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(context);
+                            _shareDoctor(doctor);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: themeColor,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              "Clinic Address",
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.black87,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              doctor.address,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                height: 1.4,
-                                color: Colors.black87,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Divider(color: Colors.grey[300]),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                  _shareDoctor(doctor);
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: themeColor,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                ),
-                                icon: const Icon(Icons.share, color: Colors.white),
-                                label: const Text('Share', style: TextStyle(color: Colors.white)),
-                              ),
-                            ),
-                          ],
+                          ),
+                          icon: const Icon(Icons.share, size: 18, color: Colors.white),
+                          label: const Text(
+                            'Share',
+                            style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );
@@ -522,15 +453,67 @@ class _UtilityViewState extends State<UtilityView> {
     );
   }
 
+  Widget _profileDetailRow({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color color,
+    VoidCallback? onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: const Color(0xFFF4F6F8),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, size: 18, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF8A9099),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        value,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.35,
+                          fontWeight: FontWeight.w600,
+                          color: onTap != null ? color : const Color(0xFF1F2430),
+                          decoration: onTap != null ? TextDecoration.underline : null,
+                          decorationColor: color,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final themeColor = ColorHelperClass.getColorFromHex(ColorResources.red_color);
     final logoColor = ColorHelperClass.getColorFromHex(ColorResources.logo_color);
-
-    // Get filtered saved doctors
-    List<Doctor> savedDoctors = _allDoctors
-        .where((doctor) => _savedDoctors.contains(doctor.name))
-        .toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F8),
@@ -561,87 +544,7 @@ class _UtilityViewState extends State<UtilityView> {
           ),
         ],
       ),
-      body: _selectedTabIndex == 0
-          ? _buildDiscoverPage(themeColor)
-          : Column(
-              children: [
-                _buildSectionHeader(
-                  title: 'Saved',
-                  count:
-                      '${savedDoctors.length} ${savedDoctors.length == 1 ? 'doctor' : 'doctors'}',
-                ),
-                Expanded(child: _buildDoctorGrid(savedDoctors)),
-              ],
-            ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFE6E8EC))),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _selectedTabIndex,
-          onTap: (index) {
-            setState(() {
-              _selectedTabIndex = index;
-            });
-          },
-          backgroundColor: Colors.white,
-          type: BottomNavigationBarType.fixed,
-          selectedItemColor: themeColor,
-          unselectedItemColor: const Color(0xFF8A9099),
-          selectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 12,
-          ),
-          unselectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w500,
-            fontSize: 12,
-          ),
-          elevation: 0,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.medical_services_outlined),
-              activeIcon: Icon(Icons.medical_services),
-              label: 'Doctors',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.bookmark_border),
-              activeIcon: Icon(Icons.bookmark),
-              label: 'Saved',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader({
-    required String title,
-    required String count,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-      child: Row(
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF1F2430),
-            ),
-          ),
-          const Spacer(),
-          Text(
-            count,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFF8A9099),
-            ),
-          ),
-        ],
-      ),
+      body: _buildDiscoverPage(themeColor),
     );
   }
 
@@ -659,7 +562,10 @@ class _UtilityViewState extends State<UtilityView> {
   }
 
   bool _doctorHasSpeciality(Doctor doctor, String speciality) {
-    return doctor.specialities.any((name) => _sameText(name, speciality));
+    if (doctor.specialities.any((name) => _sameText(name, speciality))) {
+      return true;
+    }
+    return _sameText(doctor.category ?? '', speciality);
   }
 
   bool _matchesDoctorQuery(Doctor doctor, String query) {
@@ -675,10 +581,22 @@ class _UtilityViewState extends State<UtilityView> {
   }
 
   List<String> _specialitiesForField(String field) {
+    final names = <String>{};
     for (final item in _filterFields) {
-      if (_sameText(item.name, field)) return item.specialities;
+      if (_sameText(item.name, field)) {
+        names.addAll(item.specialities);
+      }
     }
-    return const [];
+    for (final doctor in _allDoctors) {
+      if (!_doctorHasField(doctor, field)) continue;
+      for (final name in doctor.specialities) {
+        final speciality = name.trim();
+        if (speciality.isNotEmpty) names.add(speciality);
+      }
+    }
+    final list = names.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return list;
   }
 
   String? get _selectedFilterName {
@@ -698,7 +616,6 @@ class _UtilityViewState extends State<UtilityView> {
     final query = _doctorSearchController.text.trim().toLowerCase();
     final doctors = _allDoctors.where((doctor) {
       if (!_matchesDoctorQuery(doctor, query)) return false;
-      if (_doctorTopTab != 0) return true;
       if (_filterField != null && !_doctorHasField(doctor, _filterField!)) {
         return false;
       }
@@ -716,12 +633,12 @@ class _UtilityViewState extends State<UtilityView> {
   }
 
   List<String> _affiliationNames(Doctor doctor) {
-    final names = doctor.affiliations
+    return doctor.affiliations
         .map((name) => name.trim())
-        .where((name) => name.isNotEmpty)
+        .where((name) =>
+            name.isNotEmpty && name.toLowerCase() != 'other')
         .toSet()
         .toList();
-    return names.isEmpty ? const ['Other'] : names;
   }
 
   Widget _buildDiscoverPage(Color themeColor) {
@@ -753,7 +670,7 @@ class _UtilityViewState extends State<UtilityView> {
     return Column(
       children: [
         _buildDoctorTopTabs(themeColor),
-        if (_doctorTopTab == 0) _buildSelectedFilterName(themeColor),
+        _buildSelectedFilterName(themeColor),
         _buildDoctorSearch(themeColor),
         Expanded(
           child: _doctorTopTab == 1
@@ -994,11 +911,15 @@ class _UtilityViewState extends State<UtilityView> {
       }
     }
     final names = groups.keys.toList()
-      ..sort((a, b) {
-        if (a == 'Other') return 1;
-        if (b == 'Other') return -1;
-        return a.toLowerCase().compareTo(b.toLowerCase());
-      });
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+    if (names.isEmpty) {
+      return _buildEmptyState(
+        icon: Icons.local_hospital_outlined,
+        title: 'No hospitals found',
+        message: 'Try another hospital, name or mobile number.',
+      );
+    }
 
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
@@ -1082,14 +1003,6 @@ class _UtilityViewState extends State<UtilityView> {
 
   Widget _buildDoctorGrid(List<Doctor> doctors) {
     if (doctors.isEmpty) {
-      if (_selectedTabIndex == 1) {
-        return _buildEmptyState(
-          icon: Icons.bookmark_border,
-          title: 'No saved doctors',
-          message: 'Save a doctor from the list to keep them here.',
-        );
-      }
-
       final hasFilter = _doctorSearchController.text.trim().isNotEmpty ||
           _filterField != null ||
           _filterSpeciality != null;
@@ -1159,7 +1072,6 @@ class _UtilityViewState extends State<UtilityView> {
 
   Widget _buildDoctorCard(Doctor doctor) {
     final themeColor = ColorHelperClass.getColorFromHex(ColorResources.red_color);
-    final isSaved = _savedDoctors.contains(doctor.name);
 
     return Material(
       color: Colors.white,
@@ -1175,7 +1087,7 @@ class _UtilityViewState extends State<UtilityView> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1295,16 +1207,6 @@ class _UtilityViewState extends State<UtilityView> {
                         ],
                       ),
                     ),
-                    IconButton(
-                      onPressed: () => _toggleSaveDoctor(doctor),
-                      visualDensity: VisualDensity.compact,
-                      tooltip: isSaved ? 'Remove from saved' : 'Save',
-                      icon: Icon(
-                        isSaved ? Icons.bookmark : Icons.bookmark_border,
-                        size: 22,
-                        color: isSaved ? themeColor : const Color(0xFF8A9099),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -1415,11 +1317,11 @@ class _UtilityViewState extends State<UtilityView> {
     );
   }
 
-  Widget _buildDoctorAvatar(String imageUrl) {
+  Widget _buildDoctorAvatar(String imageUrl, {double size = 56}) {
     return ClipOval(
       child: SizedBox(
-        height: 56,
-        width: 56,
+        height: size,
+        width: size,
         child: imageUrl.trim().isEmpty
             ? Image.asset('assets/images/user3.png', fit: BoxFit.cover)
             : Image.network(
@@ -1666,9 +1568,9 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
   String? _specError;
   List<OccuptionSpecData> _specializations = [];
   String? _fieldId;
-  bool _isSubSubLoading = false;
-  String? _subSubError;
-  List<OccuptionSpecSubSubCategoryData> _subSubCategories = [];
+  bool _isSpecialityLoading = false;
+  String? _specialityError;
+  List<OccuptionSpecSubCategoryData> _specialities = [];
   String? _specialityId;
 
   @override
@@ -1735,13 +1637,17 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
       }
 
       List<OccuptionSpecData> specs = [];
-      if (professionId != null) {
+      final specProfessionId = professionId ?? '10';
+      if (specProfessionId.isNotEmpty) {
         final response = await _profileRepo.userOccutionSpectionCodeApi({
-          'occupation_profession_id': professionId,
+          'occupation_profession_id': specProfessionId,
         });
-        specs = (response.data ?? [])
-            .where((item) => (item.id ?? '').toString().trim().isNotEmpty)
-            .toList();
+        specs = (response.data ?? []).where((item) {
+          final id = (item.id ?? '').toString().trim();
+          final occupationId = (item.occupationId ?? '').trim();
+          return id.isNotEmpty &&
+              (occupationId.isEmpty || occupationId == '3');
+        }).toList();
         specs.sort(
           (a, b) => (a.name ?? '')
               .toLowerCase()
@@ -1765,57 +1671,43 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
     }
   }
 
-  Future<void> _loadSubSubCategories(String specializationId) async {
+  Future<void> _loadSpecialities(String specializationId) async {
     setState(() {
-      _isSubSubLoading = true;
-      _subSubError = null;
-      _subSubCategories = [];
+      _isSpecialityLoading = true;
+      _specialityError = null;
+      _specialities = [];
       _specialityId = null;
     });
 
     try {
-      final subCategories = await _profileRepo
+      final response = await _profileRepo
           .userOccutionSpectionSubCategoryApi(specializationId);
-      final subCategoryIds = (subCategories.data ?? [])
-          .map((item) => item.specializationSubCategoryId?.toString() ?? '')
-          .where((id) => id.isNotEmpty)
-          .toList();
-
-      final responses = await Future.wait(
-        subCategoryIds.map((subCategoryId) async {
-          try {
-            return await _profileRepo
-                .userOccutionSpecializationSubSubCategoryApi(subCategoryId);
-          } catch (e) {
-            debugPrint('No sub-sub category for $subCategoryId: $e');
-            return null;
-          }
-        }),
-      );
-
-      final items = <OccuptionSpecSubSubCategoryData>[];
-      for (final response in responses) {
-        items.addAll(response?.data ?? []);
-      }
-      items.sort(
-        (a, b) => (a.subSubCategoryName ?? '')
-            .toLowerCase()
-            .compareTo((b.subSubCategoryName ?? '').toLowerCase()),
-      );
+      final items = (response.data ?? []).where((item) {
+        final id = (item.specializationSubCategoryId ?? '').trim();
+        final name = (item.specializationSubCategoryName ?? '').trim();
+        return id.isNotEmpty &&
+            name.isNotEmpty &&
+            name.toLowerCase() != 'null';
+      }).toList()
+        ..sort(
+          (a, b) => (a.specializationSubCategoryName ?? '')
+              .toLowerCase()
+              .compareTo((b.specializationSubCategoryName ?? '').toLowerCase()),
+        );
 
       if (!mounted || _fieldId != specializationId) return;
       setState(() {
-        _subSubCategories = items;
-        _isSubSubLoading = false;
-        _subSubError = items.isEmpty ? 'No speciality for this field.' : null;
+        _specialities = items;
+        _isSpecialityLoading = false;
+        _specialityError = items.isEmpty ? 'No speciality for this field.' : null;
       });
     } catch (e) {
-      debugPrint('No sub category for specialization $specializationId: $e');
+      debugPrint('No speciality for specialization $specializationId: $e');
       if (!mounted || _fieldId != specializationId) return;
       setState(() {
-        _subSubCategories = [];
-        _isSubSubLoading = false;
-        _subSubError = 'No speciality for this field.';
+        _specialities = [];
+        _isSpecialityLoading = false;
+        _specialityError = 'No speciality for this field.';
       });
     }
   }
@@ -2004,10 +1896,11 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
       return;
     }
 
-    final speciality = _subSubCategories.firstWhereOrNull(
-      (item) => item.subSubCategoryId?.toString() == _specialityId,
-    );
     final memberId = AddDoctorRequest.parseId(widget.member?.memberId);
+    final affiliations = _affiliations
+        .map((item) => item.narration.text.trim())
+        .where((item) => item.isNotEmpty)
+        .toList();
     final request = AddDoctorRequest(
       firstName: _firstNameController.text.trim(),
       middleName: AddDoctorRequest.emptyToNull(_middleNameController.text),
@@ -2022,12 +1915,11 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
           occupationProfessionId: professionId,
           occupationSpecializationId: specializationId,
           occupationSpecializationSubCategoryId:
-              AddDoctorRequest.parseId(speciality?.subCategoryId),
-          occupationSpecializationSubSubCategoryId:
               AddDoctorRequest.parseId(_specialityId),
         ),
       ],
       addresses: addresses,
+      affiliations: affiliations,
     );
 
     setState(() => _isSubmitting = true);
@@ -2126,11 +2018,13 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
     return 'Unable to add doctor. Please try again.';
   }
 
-  InputDecoration _inputDecoration(String label, IconData icon) {
+  InputDecoration _inputDecoration(String label, IconData icon, {String? hintText}) {
     final themeColor = ColorHelperClass.getColorFromHex(ColorResources.red_color);
 
     return InputDecoration(
       labelText: label,
+      hintText: hintText,
+      hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF9AA0A8)),
       counterText: '',
       prefixIcon: Icon(icon, color: Colors.grey[600], size: 20),
       filled: true,
@@ -2159,6 +2053,7 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
     String? Function(String?)? validator,
     int? maxLength,
     int maxLines = 1,
+    String? hintText,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -2171,7 +2066,7 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
         textCapitalization: keyboardType == TextInputType.text
             ? TextCapitalization.words
             : TextCapitalization.none,
-        decoration: _inputDecoration(label, icon),
+        decoration: _inputDecoration(label, icon, hintText: hintText),
       ),
     );
   }
@@ -2234,12 +2129,12 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
     return items;
   }
 
-  List<DropdownMenuItem<String>> _subSubCategoryItems() {
+  List<DropdownMenuItem<String>> _specialityItems() {
     final seen = <String>{};
     final items = <DropdownMenuItem<String>>[];
-    for (final item in _subSubCategories) {
-      final id = item.subSubCategoryId?.toString() ?? '';
-      final name = (item.subSubCategoryName ?? '').trim();
+    for (final item in _specialities) {
+      final id = item.specializationSubCategoryId?.toString() ?? '';
+      final name = (item.specializationSubCategoryName ?? '').trim();
       if (id.isEmpty || name.isEmpty || !seen.add(id)) continue;
       items.add(
         DropdownMenuItem<String>(
@@ -2251,15 +2146,24 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
     return items;
   }
 
-  Widget _buildSubSubCategoryDropdown() {
+  Widget _buildSpecialityDropdown() {
     const label = 'Speciality *';
     const icon = Icons.local_hospital_outlined;
 
     if (_fieldId == null) {
-      return const SizedBox.shrink();
+      return _buildDropdown(
+        label: label,
+        icon: icon,
+        keyPrefix: 'speciality-empty',
+        value: null,
+        loading: false,
+        items: const [],
+        validator: (_) => 'Please select field first',
+        onChanged: (_) {},
+      );
     }
 
-    if (_isSubSubLoading) {
+    if (_isSpecialityLoading) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: InputDecorator(
@@ -2281,13 +2185,13 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
       );
     }
 
-    if (_subSubCategories.isEmpty) {
+    if (_specialities.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: InputDecorator(
           decoration: _inputDecoration(label, icon),
           child: Text(
-            _subSubError ?? 'No speciality for this field.',
+            _specialityError ?? 'No speciality for this field.',
             style: TextStyle(color: Colors.grey[600], fontSize: 14),
           ),
         ),
@@ -2297,10 +2201,10 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
     return _buildDropdown(
       label: label,
       icon: icon,
-      keyPrefix: 'sub-sub-$_fieldId',
+      keyPrefix: 'speciality-$_fieldId',
       value: _specialityId,
       loading: false,
-      items: _subSubCategoryItems(),
+      items: _specialityItems(),
       validator: (selected) {
         if (selected == null || selected.trim().isEmpty) {
           return 'Please select speciality';
@@ -2758,10 +2662,10 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
                         onChanged: (value) {
                           if (value == null || value == _fieldId) return;
                           setState(() => _fieldId = value);
-                          _loadSubSubCategories(value);
+                          _loadSpecialities(value);
                         },
                       ),
-                      _buildSubSubCategoryDropdown(),
+                      _buildSpecialityDropdown(),
 
                       _buildSectionTitle('Doctor affiliated with', Icons.account_balance_outlined),
                       for (var i = 0; i < _affiliations.length; i++) ...[
@@ -2771,7 +2675,7 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
                             child: Row(
                               children: [
                                 Text(
-                                  'Narration ${i + 1}',
+                                  'Doctor Affiliated with ${i + 1}',
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -2790,9 +2694,9 @@ class _AddDoctorBottomSheetState extends State<AddDoctorBottomSheet> {
                           ),
                         _buildTextField(
                           controller: _affiliations[i].narration,
-                          label: 'Narration',
-                          icon: Icons.notes_outlined,
-                          maxLines: 3,
+                          label: 'Doctor Affiliated with',
+                          hintText: 'Enter Doctor Affiliated with',
+                          icon: Icons.local_hospital_outlined,
                         ),
                       ],
                       Align(
@@ -3194,6 +3098,7 @@ class _HospitalDoctorsPage extends StatelessWidget {
 
 class Doctor {
   final String name;
+  final String memberCode;
   final String specialty;
   final String mobileNumber;
   final String imageUrl;
@@ -3210,6 +3115,7 @@ class Doctor {
 
   Doctor({
     required this.name,
+    this.memberCode = '',
     required this.specialty,
     required this.mobileNumber,
     required this.imageUrl,

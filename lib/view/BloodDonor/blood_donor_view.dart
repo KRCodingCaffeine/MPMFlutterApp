@@ -68,8 +68,24 @@ class _BloodDonorViewState extends State<BloodDonorView> {
   ];
 
   _DonorScreen _screen = _DonorScreen.options;
+  _NeedRequest? _needRequest;
 
-  void _openList() => setState(() => _screen = _DonorScreen.list);
+  Future<void> _openList() async {
+    final request = await showModalBottomSheet<_NeedRequest>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => _NeedBloodSheet(bloodGroups: bloodGroups),
+    );
+    if (!mounted || request == null) return;
+    setState(() {
+      _needRequest = request;
+      _screen = _DonorScreen.list;
+    });
+  }
 
   Future<void> _openAdd() async {
     final result = await Navigator.push<AddDonnarResult>(
@@ -87,7 +103,6 @@ class _BloodDonorViewState extends State<BloodDonorView> {
           zone: result.zone,
         ),
       );
-      _screen = _DonorScreen.list;
     });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -97,7 +112,10 @@ class _BloodDonorViewState extends State<BloodDonorView> {
     );
   }
 
-  void _backToOptions() => setState(() => _screen = _DonorScreen.options);
+  void _backToOptions() => setState(() {
+        _screen = _DonorScreen.options;
+        _needRequest = null;
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -141,6 +159,7 @@ class _BloodDonorViewState extends State<BloodDonorView> {
               donors: _donors,
               zones: zones,
               bloodGroups: bloodGroups,
+              needRequest: _needRequest,
               onAdd: () {
                 _openAdd();
               },
@@ -152,6 +171,146 @@ class _BloodDonorViewState extends State<BloodDonorView> {
 }
 
 enum _DonorScreen { options, list }
+
+class _NeedRequest {
+  const _NeedRequest({
+    required this.bloodGroup,
+    required this.hospitalName,
+    required this.hospitalLocation,
+  });
+
+  final String bloodGroup;
+  final String hospitalName;
+  final String hospitalLocation;
+}
+
+class _NeedBloodSheet extends StatefulWidget {
+  const _NeedBloodSheet({required this.bloodGroups});
+
+  final List<String> bloodGroups;
+
+  @override
+  State<_NeedBloodSheet> createState() => _NeedBloodSheetState();
+}
+
+class _NeedBloodSheetState extends State<_NeedBloodSheet> {
+  final _hospitalNameController = TextEditingController();
+  final _hospitalLocationController = TextEditingController();
+  String? _bloodGroup;
+
+  @override
+  void dispose() {
+    _hospitalNameController.dispose();
+    _hospitalLocationController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final bloodGroup = _bloodGroup;
+    final hospitalName = _hospitalNameController.text.trim();
+    final hospitalLocation = _hospitalLocationController.text.trim();
+
+    if (bloodGroup == null || hospitalName.isEmpty || hospitalLocation.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter blood group, hospital name and hospital location')),
+      );
+      return;
+    }
+
+    Navigator.pop(
+      context,
+      _NeedRequest(
+        bloodGroup: bloodGroup,
+        hospitalName: hospitalName,
+        hospitalLocation: hospitalLocation,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final logoColor = ColorHelperClass.getColorFromHex(ColorResources.logo_color);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Blood needed',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+              child: Column(
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: _bloodGroup,
+                    decoration: const InputDecoration(
+                      labelText: 'Which blood group is needed? *',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: widget.bloodGroups
+                        .map((group) => DropdownMenuItem(value: group, child: Text(group)))
+                        .toList(),
+                    onChanged: (value) => setState(() => _bloodGroup = value),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _hospitalNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Hospital name *',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _hospitalLocationController,
+                    decoration: const InputDecoration(
+                      labelText: 'Hospital location *',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: _submit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: logoColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text('Show donors'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _DonorOptions extends StatelessWidget {
   const _DonorOptions({
@@ -285,12 +444,14 @@ class _DonorList extends StatefulWidget {
     required this.zones,
     required this.bloodGroups,
     required this.onAdd,
+    this.needRequest,
   });
 
   final List<BloodDonor> donors;
   final List<String> zones;
   final List<String> bloodGroups;
   final VoidCallback onAdd;
+  final _NeedRequest? needRequest;
 
   @override
   State<_DonorList> createState() => _DonorListState();
@@ -299,7 +460,7 @@ class _DonorList extends StatefulWidget {
 class _DonorListState extends State<_DonorList> {
   final TextEditingController _searchController = TextEditingController();
   String _zone = 'All zones';
-  String _bloodGroup = 'All';
+  late String _bloodGroup = widget.needRequest?.bloodGroup ?? 'All';
 
   @override
   void dispose() {
@@ -320,12 +481,46 @@ class _DonorListState extends State<_DonorList> {
     }).toList();
   }
 
-  Future<void> _callDonor(String mobile) async {
-    final uri = Uri(scheme: 'tel', path: mobile);
+  Future<void> _openFilter() async {
+    final result = await showModalBottomSheet<(String, String)>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => _DonorFilterSheet(
+        bloodGroups: widget.bloodGroups,
+        zones: widget.zones,
+        selectedBloodGroup: _bloodGroup,
+        selectedZone: _zone,
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      _bloodGroup = result.$1;
+      _zone = result.$2;
+    });
+  }
+
+  bool get _hasActiveFilter => _bloodGroup != 'All' || _zone != 'All zones';
+
+  Future<void> _sendMessage(String mobile) async {
+    final request = widget.needRequest;
+    final body = request == null
+        ? 'Hello, I am looking for a blood donor. Please let me know if you can help.'
+        : 'Hello, I need ${request.bloodGroup} blood at ${request.hospitalName}, ${request.hospitalLocation}. Please let me know if you can help.';
+    final uri = Uri(
+      scheme: 'sms',
+      path: mobile,
+      queryParameters: {
+        'body': body,
+      },
+    );
     if (!await launchUrl(uri)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open the phone dialer')),
+        const SnackBar(content: Text('Unable to open messages')),
       );
     }
   }
@@ -335,67 +530,65 @@ class _DonorListState extends State<_DonorList> {
     final accent = ColorHelperClass.getColorFromHex(ColorResources.red_color);
     final donors = _visibleDonors;
 
+    final request = widget.needRequest;
+
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: TextField(
-            controller: _searchController,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: 'Search name, mobile or zone',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(vertical: 0),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
+        if (request != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                'Need ${request.bloodGroup} at ${request.hospitalName}, ${request.hospitalLocation}',
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.4),
               ),
             ),
           ),
-        ),
-        SizedBox(
-          height: 46,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Row(
             children: [
-              _FilterChip(
-                label: 'All',
-                selected: _bloodGroup == 'All',
-                onTap: () => setState(() => _bloodGroup = 'All'),
+              Expanded(
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'Search name, mobile or zone',
+                    prefixIcon: const Icon(Icons.search),
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
               ),
-              ...widget.bloodGroups.map(
-                (group) => _FilterChip(
-                  label: group,
-                  selected: _bloodGroup == group,
-                  onTap: () => setState(() => _bloodGroup = group),
+              const SizedBox(width: 8),
+              Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                child: IconButton(
+                  tooltip: 'Filter',
+                  onPressed: _openFilter,
+                  icon: Badge(
+                    isLabelVisible: _hasActiveFilter,
+                    smallSize: 8,
+                    child: Icon(
+                      Icons.filter_list,
+                      color: ColorHelperClass.getColorFromHex(ColorResources.logo_color),
+                    ),
+                  ),
                 ),
               ),
             ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: DropdownButtonFormField<String>(
-            value: _zone,
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-            ),
-            items: ['All zones', ...widget.zones]
-                .map((zone) => DropdownMenuItem(value: zone, child: Text(zone)))
-                .toList(),
-            onChanged: (value) {
-              if (value == null) return;
-              setState(() => _zone = value);
-            },
           ),
         ),
         Expanded(
@@ -462,9 +655,9 @@ class _DonorListState extends State<_DonorList> {
                             ),
                           ),
                           TextButton.icon(
-                            onPressed: () => _callDonor(donor.mobile),
-                            icon: const Icon(Icons.call, size: 18),
-                            label: const Text('Call'),
+                            onPressed: () => _sendMessage(donor.mobile),
+                            icon: const Icon(Icons.message, size: 18),
+                            label: const Text('Send message'),
                           ),
                         ],
                       ),
@@ -497,31 +690,109 @@ class _DonorListState extends State<_DonorList> {
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
+class _DonorFilterSheet extends StatefulWidget {
+  const _DonorFilterSheet({
+    required this.bloodGroups,
+    required this.zones,
+    required this.selectedBloodGroup,
+    required this.selectedZone,
   });
 
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+  final List<String> bloodGroups;
+  final List<String> zones;
+  final String selectedBloodGroup;
+  final String selectedZone;
+
+  @override
+  State<_DonorFilterSheet> createState() => _DonorFilterSheetState();
+}
+
+class _DonorFilterSheetState extends State<_DonorFilterSheet> {
+  late String _bloodGroup = widget.selectedBloodGroup;
+  late String _zone = widget.selectedZone;
 
   @override
   Widget build(BuildContext context) {
-    final accent = ColorHelperClass.getColorFromHex(ColorResources.logo_color);
+    final logoColor = ColorHelperClass.getColorFromHex(ColorResources.logo_color);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
     return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        selectedColor: accent.withValues(alpha: 0.16),
-        labelStyle: TextStyle(
-          color: selected ? accent : Colors.black87,
-          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Filter',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+              child: Column(
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: _bloodGroup,
+                    decoration: const InputDecoration(
+                      labelText: 'Blood group',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: ['All', ...widget.bloodGroups]
+                        .map((group) => DropdownMenuItem(value: group, child: Text(group)))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _bloodGroup = value);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _zone,
+                    decoration: const InputDecoration(
+                      labelText: 'Zone',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: ['All zones', ...widget.zones]
+                        .map((zone) => DropdownMenuItem(value: zone, child: Text(zone)))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _zone = value);
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(context, (_bloodGroup, _zone)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: logoColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text('Apply'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        onSelected: (_) => onTap(),
       ),
     );
   }

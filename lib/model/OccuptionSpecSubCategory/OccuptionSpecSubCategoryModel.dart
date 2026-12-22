@@ -11,11 +11,13 @@ class OccuptionSpecSubCategoryModel {
     status = json['status'];
     message = json['message'];
 
-    if (json['data'] != null) {
-      data = <OccuptionSpecSubCategoryData>[];
-      json['data'].forEach((v) {
-        data!.add(OccuptionSpecSubCategoryData.fromJson(v));
-      });
+    if (json['data'] is List) {
+      data = (json['data'] as List)
+          .whereType<Map>()
+          .map((item) => OccuptionSpecSubCategoryData.fromJson(
+                Map<String, dynamic>.from(item),
+              ))
+          .toList();
     }
   }
 

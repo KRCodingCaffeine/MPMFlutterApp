@@ -10,11 +10,11 @@ class OccuptionSpectionModel {
   OccuptionSpectionModel.fromJson(Map<String, dynamic> json) {
     status = json['status'];
     message = json['message'];
-    if (json['data'] != null) {
-      data = <OccuptionSpecData>[];
-      json['data'].forEach((v) {
-        data!.add(new OccuptionSpecData.fromJson(v));
-      });
+    if (json['data'] is List) {
+      data = (json['data'] as List)
+          .whereType<Map>()
+          .map((item) => OccuptionSpecData.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
     }
   }
 

@@ -15,14 +15,27 @@ class _InstrutionOfferJobState extends State<InstrutionOfferJob> {
 
   final List<_InstructionStep> _steps = const [
     _InstructionStep(
+      icon: Icons.badge_outlined,
+      color: Colors.deepPurple,
+      title: "Register as a Recruiter",
+      description:
+          "Before you post a job, open \"Register for Recruiter\" on the Offer Jobs "
+          "screen. Confirm whether you will recruit personally (Myself) or nominate "
+          "staff from your company. You may add up to two staff contacts with Name "
+          "and Mobile Number; those contacts are then authorised to recruit for "
+          "your listings. Keep this registration current so applications reach the "
+          "correct hiring contact.",
+    ),
+    _InstructionStep(
       icon: Icons.post_add,
       color: Colors.blue,
       title: "Post a New Job",
       description:
-          "Tap \"Post New Jobs\" on the Offer Jobs screen to create a new listing. "
-          "Fill in company, job title, description, location, salary, experience, "
-          "vacancies, last apply date, job type, and work mode. Upload a job "
-          "description document and tap Submit to publish.",
+          "After recruiter registration, tap \"Post New Jobs\" on the Offer Jobs "
+          "screen to create a listing. Fill in company, job title, description, "
+          "location, salary, experience, vacancies, last apply date, job type, "
+          "and work mode. Upload a job description document and tap Submit to "
+          "publish.",
     ),
     _InstructionStep(
       icon: Icons.work_history,
@@ -181,10 +194,10 @@ class _InstrutionOfferJobState extends State<InstrutionOfferJob> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    "Follow the steps below to post jobs, review candidates, "
-                    "and confirm recruits. Each step is designed to help you "
-                    "hire the right talent from the Samaj community quickly and "
-                    "easily.",
+                    "Start by registering as a recruiter, then follow the steps "
+                    "below to post jobs, review candidates, and confirm recruits. "
+                    "Each step is designed to help you hire the right talent from "
+                    "the Samaj community quickly and easily.",
                     style: TextStyle(
                       fontSize: 14,
                       color: Colors.grey.shade700,

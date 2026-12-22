@@ -82,6 +82,7 @@ class AddDoctorRequest {
   final String status;
   final List<AddDoctorOccupation> occupations;
   final List<AddDoctorAddress> addresses;
+  final List<String> affiliations;
 
   AddDoctorRequest({
     required this.firstName,
@@ -94,6 +95,7 @@ class AddDoctorRequest {
     this.status = '0',
     required this.occupations,
     required this.addresses,
+    this.affiliations = const [],
   });
 
   static int? parseId(dynamic value) {
@@ -128,6 +130,11 @@ class AddDoctorRequest {
           occupation?.occupationSpecializationSubSubCategoryId,
       'occupations': occupations.map((item) => item.toJson()).toList(),
       'addresses': addresses.map((item) => item.toJson()).toList(),
+      'affiliations': affiliations
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .map((item) => {'narration': item})
+          .toList(),
     };
     if (memberId != null && memberId! > 0) {
       data['member_id'] = memberId;

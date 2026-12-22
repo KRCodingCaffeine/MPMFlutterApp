@@ -3,11 +3,14 @@ import 'package:get/get.dart';
 import 'package:mpm/model/BusinessProfile/BusinessOccupationProfile/BusinessOccupationProfileData.dart';
 import 'package:mpm/model/JobPortal/GetJobByMemberId/GetJobByMemberIdData.dart';
 import 'package:mpm/repository/JobPortal/GetJobByMemberIdRepo/get_job_by_member_id_repository.dart';
+import 'package:mpm/repository/JobPortal/RecruiterRegistrationRepo/recruiter_registration_repository.dart';
+import 'package:mpm/utils/Session.dart';
 import 'package:mpm/utils/color_helper.dart';
 import 'package:mpm/utils/color_resources.dart';
 import 'package:mpm/view/JobPortal/job_seeker_profile.dart';
 import 'package:mpm/view/JobPortal/post_new_job.dart';
 import 'package:mpm/view/JobPortal/recruiter_job_view.dart';
+import 'package:mpm/view/JobPortal/register_for_recruiter.dart';
 import 'package:mpm/view_model/controller/updateprofile/UdateProfileController.dart';
 
 class OfferJobsView extends StatefulWidget {
@@ -71,7 +74,63 @@ class _OfferJobsViewState extends State<OfferJobsView> {
 
   bool get _hasPostedJobs => _postedJobs.isNotEmpty;
 
+  void _openRegisterForRecruiter() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const RegisterForRecruiter(),
+      ),
+    );
+  }
+
   Future<void> _openPostNewJob() async {
+    final memberId = profileController.memberId.value.trim().isNotEmpty
+        ? profileController.memberId.value.trim()
+        : ((await SessionManager.getSession())?.memberId?.toString().trim() ?? '');
+
+    if (memberId.isNotEmpty) {
+      try {
+        final registration = await RecruiterRegistrationRepository()
+            .getRecruiterRegistration(memberId);
+        final registrationId = registration.data?.recruiterRegistrationId;
+        if (registrationId == null || registrationId <= 0) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Please register as a recruiter before posting a job.',
+              ),
+              backgroundColor: Colors.red,
+            ),
+          );
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const RegisterForRecruiter(),
+            ),
+          );
+          return;
+        }
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Please register as a recruiter before posting a job.',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const RegisterForRecruiter(),
+          ),
+        );
+        return;
+      }
+    }
+
     final shouldRefresh = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -188,7 +247,13 @@ class _OfferJobsViewState extends State<OfferJobsView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // ✅ Case 1: No jobs → only Post New Jobs
+                  _buildActionButton(
+                    context,
+                    "Register for Recruiter",
+                    Icons.badge_outlined,
+                    Colors.deepPurple,
+                    _openRegisterForRecruiter,
+                  ),
                   if (!_hasPostedJobs) ...[
                     _buildActionButton(
                       context,
