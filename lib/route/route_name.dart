@@ -37,6 +37,7 @@ class RouteNames {
   static const String sattu_vitran = 'sattu_vitran';
   static const String utility = 'utility';
   static const String blood_donor = 'blood_donor';
+  static const String matrimonial = 'matrimonial';
 
   // Samiti Election
   static const String samiti_election = 'samiti_election';
