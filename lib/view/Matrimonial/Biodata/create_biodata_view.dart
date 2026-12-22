@@ -17,9 +17,10 @@ import 'package:mpm/view/Matrimonial/matrimonial_theme.dart';
 import 'package:mpm/view_model/controller/updateprofile/UdateProfileController.dart';
 
 class CreateBiodataView extends StatefulWidget {
-  const CreateBiodataView({super.key, this.existing});
+  const CreateBiodataView({super.key, this.existing, this.profileType});
 
   final MatrimonialBiodata? existing;
+  final String? profileType;
 
   @override
   State<CreateBiodataView> createState() => _CreateBiodataViewState();
@@ -56,6 +57,7 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
     Icons.verified,
   ];
   int? _step;
+  String? _profileType;
   String? _biodataFile;
 
   DateTime? _dob;
@@ -118,12 +120,11 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
 
   final Set<int> _savedSteps = {};
 
-  String get _sectionTitle => _stepTitles[_step ?? 0];
-
   @override
   void initState() {
     super.initState();
     final existing = widget.existing;
+    _profileType = _normalizeProfileType(widget.profileType);
     if (existing != null) {
       _apply(existing);
     } else {
@@ -131,7 +132,15 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
     }
   }
 
+  String? _normalizeProfileType(String? value) {
+    final type = (value ?? '').trim();
+    if (type == 'Bride' || type.toLowerCase() == 'female') return 'Bride';
+    if (type == 'Groom' || type.toLowerCase() == 'male') return 'Groom';
+    return null;
+  }
+
   void _apply(MatrimonialBiodata data) {
+    _profileType = _normalizeProfileType(data.gender) ?? _profileType;
     _dob = data.dob;
     _heightFeet = data.heightFeet;
     _heightInches = data.heightInches;
@@ -269,6 +278,7 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
     return MatrimonialBiodata(
       photoPath: photos.isEmpty ? null : photos.first,
       photoPaths: photos,
+      gender: _profileType == 'Bride' ? 'Female' : _profileType == 'Groom' ? 'Male' : '',
       dob: _dob,
       height: height,
       heightFeet: _heightFeet,
@@ -442,14 +452,18 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
 
   void _back() {
     final step = _step;
-    if (step == null) {
-      Navigator.pop(context);
+    if (step != null) {
+      setState(() {
+        if (!_isStepCompleted(step)) _savedSteps.remove(step);
+        _step = null;
+      });
       return;
     }
-    setState(() {
-      if (!_isStepCompleted(step)) _savedSteps.remove(step);
-      _step = null;
-    });
+    if (_profileType != null && widget.existing == null && widget.profileType == null) {
+      setState(() => _profileType = null);
+      return;
+    }
+    Navigator.pop(context);
   }
 
   void _rememberStep(int step) {
@@ -491,107 +505,167 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
   @override
   Widget build(BuildContext context) {
     final step = _step;
+    final choosingType = _profileType == null;
     return PopScope(
-      canPop: step == null,
+      canPop: choosingType,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
       child: MatrimonialScaffold(
-        title: step == null ? 'Create biodata' : _stepTitles[step],
+        title: choosingType
+            ? 'Create biodata'
+            : step == null
+                ? 'Create ${_profileType!.toLowerCase()} biodata'
+                : _stepTitles[step],
         onBack: _back,
-        body: step == null
-            ? _stepMenu()
-            : ListView(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, 2)),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    color: _headerYellow,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: Text(
-                      _sectionTitle,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                    ),
+        body: choosingType
+            ? _profileTypePicker()
+            : step == null
+                ? _stepMenu()
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    children: [
+                      ...switch (step) {
+                        0 => [_personalForm()],
+                        1 => [_educationForm()],
+                        2 => [_occupationForm()],
+                        3 => [
+                            MatrimonialFamilyView(
+                              initial: _family,
+                              onChanged: (value) => _family = value,
+                            ),
+                          ],
+                        4 => [
+                            MatrimonialSiblingsView(
+                              initial: _siblings,
+                              onChanged: (value) => _siblings = value,
+                            ),
+                          ],
+                        5 => [
+                            MatrimonialChachaView(
+                              initial: _paternalRelatives,
+                              onChanged: (value) => _paternalRelatives = value,
+                            ),
+                          ],
+                        6 => [
+                            MatrimonialNanihalView(
+                              initial: _nanihal,
+                              onChanged: (value) => _nanihal = value,
+                            ),
+                          ],
+                        7 => [
+                            MatrimonialMamaView(
+                              initial: _maternalRelatives,
+                              onChanged: (value) => _maternalRelatives = value,
+                            ),
+                          ],
+                        8 => [
+                            MatrimonialResidenceView(
+                              initial: _residence,
+                              onChanged: (value) => _residence = value,
+                            ),
+                          ],
+                        9 => [
+                            MatrimonialUploadView(
+                              filePath: _biodataFile,
+                              onPicked: (path) => setState(() => _biodataFile = path),
+                              onUpload: () => _save(advance: false),
+                            ),
+                          ],
+                        _ => [
+                            MatrimonialReferencesView(
+                              initial: _references,
+                              onChanged: (value) => _references = value,
+                            ),
+                          ],
+                      },
+                      const SizedBox(height: 8),
+                      if (step != 9) _actions(),
+                    ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ...switch (step) {
-                          0 => [_personalForm()],
-                          1 => [_educationForm()],
-                          2 => [_occupationForm()],
-                          3 => [
-                              MatrimonialFamilyView(
-                                initial: _family,
-                                onChanged: (value) => _family = value,
-                              ),
-                            ],
-                          4 => [
-                              MatrimonialSiblingsView(
-                                initial: _siblings,
-                                onChanged: (value) => _siblings = value,
-                              ),
-                            ],
-                          5 => [
-                              MatrimonialChachaView(
-                                initial: _paternalRelatives,
-                                onChanged: (value) => _paternalRelatives = value,
-                              ),
-                            ],
-                          6 => [
-                              MatrimonialNanihalView(
-                                initial: _nanihal,
-                                onChanged: (value) => _nanihal = value,
-                              ),
-                            ],
-                          7 => [
-                              MatrimonialMamaView(
-                                initial: _maternalRelatives,
-                                onChanged: (value) => _maternalRelatives = value,
-                              ),
-                            ],
-                          8 => [
-                              MatrimonialResidenceView(
-                                initial: _residence,
-                                onChanged: (value) => _residence = value,
-                              ),
-                            ],
-                          9 => [
-                              MatrimonialUploadView(
-                                filePath: _biodataFile,
-                                onPicked: (path) => setState(() => _biodataFile = path),
-                                onUpload: () => _save(advance: false),
-                              ),
-                            ],
-                          _ => [
-                              MatrimonialReferencesView(
-                                initial: _references,
-                                onChanged: (value) => _references = value,
-                              ),
-                            ],
-                        },
-                        const SizedBox(height: 8),
-                        if (step != 9) _actions(),
-                      ],
-                    ),
-                  ),
-                ],
+      ),
+    );
+  }
+
+  Widget _profileTypePicker() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+      child: Column(
+        children: [
+          const Text(
+            'Are you creating biodata for a Bride or a Groom?',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.3),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Select one to continue to the biodata form',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, color: MatrimonialColors.muted),
+          ),
+          const SizedBox(height: 28),
+          _profileTypeCard(
+            title: 'Bride',
+            subtitle: 'Create biodata for a bride',
+            icon: Icons.favorite_outline,
+            onTap: () => setState(() => _profileType = 'Bride'),
+          ),
+          const SizedBox(height: 12),
+          _profileTypeCard(
+            title: 'Groom',
+            subtitle: 'Create biodata for a groom',
+            icon: Icons.person_outline,
+            onTap: () => setState(() => _profileType = 'Groom'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _profileTypeCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: MatrimonialColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                height: 52,
+                width: 52,
+                decoration: const BoxDecoration(
+                  color: MatrimonialColors.primaryTint,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: MatrimonialColors.primaryText),
               ),
-            ),
-          ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    Text(subtitle, style: const TextStyle(fontSize: 13, color: MatrimonialColors.muted)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: MatrimonialColors.muted),
+            ],
+          ),
         ),
       ),
     );

@@ -103,7 +103,7 @@ class MatrimonialHomeView extends StatelessWidget {
     );
   }
 
-  void _qopenList(BuildContext context, MatrimonialListKind kind) {
+  void _openList(BuildContext context, MatrimonialListKind kind) {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => MatrimonialListsView(kind: kind)),

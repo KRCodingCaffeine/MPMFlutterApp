@@ -20,7 +20,7 @@ class MyBiodataView extends StatelessWidget {
           return MatrimonialScaffold(
             title: 'My biodata',
             body: _EmptyBiodata(
-              onCreate: () => _openCreate(context),
+              onSelect: (type) => _openCreate(context, profileType: type),
             ),
           );
         }
@@ -42,6 +42,7 @@ class MyBiodataView extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _section('Personal details', [
+                _row('Profile', biodata.gender == 'Female' ? 'Bride' : biodata.gender == 'Male' ? 'Groom' : biodata.gender),
                 _row('Date of birth', biodata.dob == null ? '' : DateFormat('dd/MM/yyyy').format(biodata.dob!)),
                 _row('Height', biodata.heightLabel),
                 _row('Marital status', biodata.maritalStatus),
@@ -117,10 +118,19 @@ class MyBiodataView extends StatelessWidget {
     );
   }
 
-  void _openCreate(BuildContext context, {MatrimonialBiodata? existing}) {
+  void _openCreate(
+    BuildContext context, {
+    MatrimonialBiodata? existing,
+    String? profileType,
+  }) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => CreateBiodataView(existing: existing)),
+      MaterialPageRoute(
+        builder: (_) => CreateBiodataView(
+          existing: existing,
+          profileType: profileType,
+        ),
+      ),
     );
   }
 
@@ -201,50 +211,102 @@ class _DetailRow extends StatelessWidget {
 }
 
 class _EmptyBiodata extends StatelessWidget {
-  const _EmptyBiodata({required this.onCreate});
+  const _EmptyBiodata({required this.onSelect});
 
-  final VoidCallback onCreate;
+  final ValueChanged<String> onSelect;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
       child: Column(
         children: [
-          const Spacer(),
           Container(
-            height: 140,
-            width: 140,
+            height: 120,
+            width: 120,
             decoration: const BoxDecoration(
               color: MatrimonialColors.primaryTint,
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: SvgPicture.asset(Images.matrimonial, height: 72, width: 72),
+            child: SvgPicture.asset(Images.matrimonial, height: 64, width: 64),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           const Text(
-            'Create your biodata',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+            'Are you creating biodata for a Bride or a Groom?',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.3),
           ),
           const SizedBox(height: 8),
           const Text(
-            'Share details your family can show to other members',
+            'Select one to continue to the biodata form',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 14, color: MatrimonialColors.muted, height: 1.4),
           ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: onCreate,
-            style: FilledButton.styleFrom(
-              backgroundColor: MatrimonialColors.primary,
-              minimumSize: const Size(220, 48),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: const Text('Create biodata'),
+          const SizedBox(height: 28),
+          _choiceCard(
+            title: 'Bride',
+            subtitle: 'Create biodata for a bride',
+            icon: Icons.favorite_outline,
+            onTap: () => onSelect('Bride'),
           ),
-          const Spacer(flex: 2),
+          const SizedBox(height: 12),
+          _choiceCard(
+            title: 'Groom',
+            subtitle: 'Create biodata for a groom',
+            icon: Icons.person_outline,
+            onTap: () => onSelect('Groom'),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _choiceCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: MatrimonialColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                height: 52,
+                width: 52,
+                decoration: const BoxDecoration(
+                  color: MatrimonialColors.primaryTint,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: MatrimonialColors.primaryText),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    Text(subtitle, style: const TextStyle(fontSize: 13, color: MatrimonialColors.muted)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: MatrimonialColors.muted),
+            ],
+          ),
+        ),
       ),
     );
   }
