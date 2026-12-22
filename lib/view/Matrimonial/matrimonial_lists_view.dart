@@ -3,12 +3,23 @@ import 'package:mpm/view/Matrimonial/browse_profiles_view.dart';
 import 'package:mpm/view/Matrimonial/matrimonial_store.dart';
 import 'package:mpm/view/Matrimonial/matrimonial_theme.dart';
 
-enum MatrimonialListKind { received, sent, shortlisted }
+enum MatrimonialListKind { received, sent, shortlisted, notSuitable }
 
-class MatrimonialListsView extends StatelessWidget {
+class MatrimonialListsView extends StatefulWidget {
   const MatrimonialListsView({super.key, required this.kind});
 
   final MatrimonialListKind kind;
+
+  @override
+  State<MatrimonialListsView> createState() => _MatrimonialListsViewState();
+}
+
+class _MatrimonialListsViewState extends State<MatrimonialListsView> {
+  @override
+  void initState() {
+    super.initState();
+    MatrimonialStore.instance.loadLists();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,25 +27,29 @@ class MatrimonialListsView extends StatelessWidget {
       listenable: MatrimonialStore.instance,
       builder: (context, _) {
         final store = MatrimonialStore.instance;
-        final profiles = switch (kind) {
+        final profiles = switch (widget.kind) {
           MatrimonialListKind.received => store.receivedInterests,
           MatrimonialListKind.sent => store.sentInterests,
           MatrimonialListKind.shortlisted => store.shortlisted,
+          MatrimonialListKind.notSuitable => store.notSuitable,
         };
-        final title = switch (kind) {
+        final title = switch (widget.kind) {
           MatrimonialListKind.received => 'Interests received',
           MatrimonialListKind.sent => 'Interests sent',
           MatrimonialListKind.shortlisted => 'Shortlisted',
+          MatrimonialListKind.notSuitable => 'Not Suitable',
         };
-        final empty = switch (kind) {
+        final empty = switch (widget.kind) {
           MatrimonialListKind.received => 'Interests from other members will appear here.',
           MatrimonialListKind.sent => 'Profiles you send an interest to will appear here.',
           MatrimonialListKind.shortlisted => 'Profiles you shortlist will appear here.',
+          MatrimonialListKind.notSuitable => 'Profiles you mark Not Suitable will appear here. You can undo.',
         };
-        final icon = switch (kind) {
+        final icon = switch (widget.kind) {
           MatrimonialListKind.received => Icons.mail_outline,
           MatrimonialListKind.sent => Icons.send_outlined,
           MatrimonialListKind.shortlisted => Icons.favorite_border,
+          MatrimonialListKind.notSuitable => Icons.block_outlined,
         };
 
         return MatrimonialScaffold(
@@ -75,19 +90,26 @@ class MatrimonialListsView extends StatelessWidget {
                         leading: CircleAvatar(
                           backgroundColor: MatrimonialColors.primaryTint,
                           child: Text(
-                            profile.name.substring(0, 1),
+                            profile.name.isEmpty ? '?' : profile.name.substring(0, 1),
                             style: const TextStyle(color: MatrimonialColors.primaryText, fontWeight: FontWeight.w700),
                           ),
                         ),
                         title: Text(profile.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: Text('${profile.age} yrs · ${profile.zone}'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => ProfileDetailView(profile: profile)),
-                          );
-                        },
+                        subtitle: Text('${profile.age} yrs · ${profile.city}'),
+                        trailing: widget.kind == MatrimonialListKind.notSuitable
+                            ? TextButton(
+                                onPressed: () => store.hideProfile(profile, undo: true),
+                                child: const Text('Undo'),
+                              )
+                            : const Icon(Icons.chevron_right),
+                        onTap: widget.kind == MatrimonialListKind.notSuitable
+                            ? null
+                            : () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => ProfileDetailView(profile: profile)),
+                                );
+                              },
                       ),
                     );
                   },
@@ -116,19 +138,13 @@ class MatrimonialPrivacyView extends StatelessWidget {
                 title: 'Show my photo',
                 subtitle: 'Other members can see the photo on your biodata',
                 value: privacy.showPhoto,
-                onChanged: (value) {
-                  privacy.showPhoto = value;
-                  MatrimonialStore.instance.updatePrivacy();
-                },
+                onChanged: (value) => MatrimonialStore.instance.updatePrivacy(showPhoto: value),
               ),
               _switchTile(
                 title: 'Show my mobile number',
-                subtitle: 'Visible only after you accept an interest',
+                subtitle: 'Eligible searchers see your mobile when this is on. Interest does not have to be accepted.',
                 value: privacy.showMobile,
-                onChanged: (value) {
-                  privacy.showMobile = value;
-                  MatrimonialStore.instance.updatePrivacy();
-                },
+                onChanged: (value) => MatrimonialStore.instance.updatePrivacy(showMobile: value),
               ),
               _switchTile(
                 title: 'Mandal members only',
@@ -178,8 +194,7 @@ class MatrimonialPrivacyView extends StatelessWidget {
       child: SwitchListTile(
         value: value,
         onChanged: onChanged,
-        activeThumbColor: Colors.white,
-        activeTrackColor: MatrimonialColors.primary,
+        activeColor: MatrimonialColors.primary,
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
         subtitle: Text(subtitle, style: const TextStyle(color: MatrimonialColors.muted, fontSize: 12)),
       ),

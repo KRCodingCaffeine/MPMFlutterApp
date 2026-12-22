@@ -59,6 +59,8 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
   int? _step;
   String? _profileType;
   String? _biodataFile;
+  String? _photoPath;
+  String? _candidateMemberId;
 
   DateTime? _dob;
   String _heightFeet = '';
@@ -418,7 +420,20 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
     return false;
   }
 
-  void _save({required bool advance}) {
+  static const _sectionByStep = {
+    0: 'personal',
+    1: 'education',
+    2: 'occupation',
+    3: 'family',
+    4: 'siblings',
+    5: 'paternal',
+    6: 'nanihal',
+    7: 'maternal',
+    8: 'residence',
+    10: 'references',
+  };
+
+  Future<void> _save({required bool advance}) async {
     final step = _step;
     if (step == null) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -436,7 +451,26 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
       messenger.showSnackBar(const SnackBar(content: Text('Enter the first reference name')));
       return;
     }
-    MatrimonialStore.instance.saveBiodata(_collect(), publish: false);
+    final data = _collect();
+    String? error;
+    if (step == 9) {
+      if (_photoPath != null && _photoPath!.isNotEmpty) {
+        error = await MatrimonialStore.instance.uploadFile(kind: 'photo', path: _photoPath!);
+      }
+      error ??= await MatrimonialStore.instance.uploadFile(kind: 'biodata', path: _biodataFile!);
+      error ??= await MatrimonialStore.instance.saveBiodata(data, publish: false);
+    } else {
+      error = await MatrimonialStore.instance.saveBiodata(
+        data,
+        publish: false,
+        section: _sectionByStep[step],
+      );
+    }
+    if (!mounted) return;
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
     setState(() => _rememberStep(step));
     if (!advance) {
       messenger.showSnackBar(const SnackBar(content: Text('Saved')));
@@ -474,13 +508,14 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
     }
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_canSubmit) return;
-    MatrimonialStore.instance.saveBiodata(_collect(), publish: true);
+    final error = await MatrimonialStore.instance.saveBiodata(_collect(), publish: true);
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Biodata submitted')),
+      SnackBar(content: Text(error ?? 'Biodata is now live for mandal members')),
     );
-    Navigator.pop(context);
+    if (error == null) Navigator.pop(context);
   }
 
   Future<void> _pickDob() async {
@@ -567,8 +602,10 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
                           ],
                         9 => [
                             MatrimonialUploadView(
-                              filePath: _biodataFile,
-                              onPicked: (path) => setState(() => _biodataFile = path),
+                              biodataPath: _biodataFile,
+                              photoPath: _photoPath,
+                              onBiodataPicked: (path) => setState(() => _biodataFile = path),
+                              onPhotoPicked: (path) => setState(() => _photoPath = path),
                               onUpload: () => _save(advance: false),
                             ),
                           ],
@@ -587,11 +624,39 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
     );
   }
 
+  Future<void> _selectType(String type) async {
+    setState(() => _profileType = type);
+    final error = await MatrimonialStore.instance.ensureProfile(
+      profileType: type,
+      candidateMemberId: _candidateMemberId,
+    );
+    if (!mounted || error == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+  }
+
   Widget _profileTypePicker() {
+    final candidates = MatrimonialStore.instance.familyCandidates;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
       child: Column(
         children: [
+          if (candidates.length > 1) ...[
+            DropdownButtonFormField<String>(
+              value: _candidateMemberId,
+              decoration: const InputDecoration(labelText: 'Creating biodata for'),
+              items: [
+                for (final row in candidates)
+                  DropdownMenuItem(
+                    value: '${row['member_id']}',
+                    child: Text(
+                      '${row['first_name'] ?? ''} ${row['last_name'] ?? ''} (${row['member_code'] ?? row['member_id']})',
+                    ),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _candidateMemberId = value),
+            ),
+            const SizedBox(height: 16),
+          ],
           const Text(
             'Are you creating biodata for a Bride or a Groom?',
             textAlign: TextAlign.center,
@@ -608,14 +673,14 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
             title: 'Bride',
             subtitle: 'Create biodata for a bride',
             icon: Icons.favorite_outline,
-            onTap: () => setState(() => _profileType = 'Bride'),
+            onTap: () => _selectType('Bride'),
           ),
           const SizedBox(height: 12),
           _profileTypeCard(
             title: 'Groom',
             subtitle: 'Create biodata for a groom',
             icon: Icons.person_outline,
-            onTap: () => setState(() => _profileType = 'Groom'),
+            onTap: () => _selectType('Groom'),
           ),
         ],
       ),

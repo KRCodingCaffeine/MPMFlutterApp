@@ -97,10 +97,11 @@ class MyBiodataView extends StatelessWidget {
               if (store.status == BiodataStatus.draft) ...[
                 const SizedBox(height: 10),
                 FilledButton(
-                  onPressed: () {
-                    store.publish();
+                  onPressed: () async {
+                    final error = await store.submit();
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Biodata is now live for mandal members')),
+                      SnackBar(content: Text(error ?? 'Biodata is now live for mandal members')),
                     );
                   },
                   style: FilledButton.styleFrom(

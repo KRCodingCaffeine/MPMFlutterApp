@@ -147,7 +147,7 @@ class BiodataFields {
     final current = choices.contains(value) ? value : null;
     return DropdownButtonFormField<String>(
       key: ValueKey('$id-$current'),
-      initialValue: current,
+      value: current,
       isExpanded: true,
       decoration: decoration(),
       hint: hint == null

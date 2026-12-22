@@ -212,4 +212,25 @@ class Urls {
   static const String convert_to_lm_url = base_url+"api/convert_to_lm";
   static const String verify_otp_lm_conversion_url = base_url+"api/verify_otp_lm_conversion";
 
+  static const String matrimonial_eligibility_url = base_url+"api/matrimonial/eligibility";
+  static const String matrimonial_summary_url = base_url+"api/matrimonial/summary";
+  static const String matrimonial_create_profile_url = base_url+"api/matrimonial/create_profile";
+  static const String matrimonial_get_profile_url = base_url+"api/matrimonial/get_profile";
+  static const String matrimonial_save_section_url = base_url+"api/matrimonial/save_section";
+  static const String matrimonial_submit_url = base_url+"api/matrimonial/submit";
+  static const String matrimonial_lookups_url = base_url+"api/matrimonial/lookups";
+  static const String matrimonial_upload_media_url = base_url+"api/matrimonial/upload_media";
+  static const String matrimonial_extract_url = base_url+"api/matrimonial/extract_biodata";
+  static const String matrimonial_apply_extraction_url = base_url+"api/matrimonial/apply_extraction";
+  static const String matrimonial_get_preferences_url = base_url+"api/matrimonial/get_preferences";
+  static const String matrimonial_save_preferences_url = base_url+"api/matrimonial/save_preferences";
+  static const String matrimonial_search_url = base_url+"api/matrimonial/search";
+  static const String matrimonial_profile_detail_url = base_url+"api/matrimonial/profile_detail";
+  static const String matrimonial_shortlist_url = base_url+"api/matrimonial/shortlist";
+  static const String matrimonial_send_interest_url = base_url+"api/matrimonial/send_interest";
+  static const String matrimonial_respond_interest_url = base_url+"api/matrimonial/respond_interest";
+  static const String matrimonial_lists_url = base_url+"api/matrimonial/lists";
+  static const String matrimonial_hidden_url = base_url+"api/matrimonial/hidden";
+  static const String matrimonial_privacy_url = base_url+"api/matrimonial/privacy";
+
 }

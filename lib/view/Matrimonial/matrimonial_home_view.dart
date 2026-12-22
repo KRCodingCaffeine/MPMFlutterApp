@@ -1,12 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:mpm/view/Matrimonial/browse_profiles_view.dart';
 import 'package:mpm/view/Matrimonial/matrimonial_lists_view.dart';
+import 'package:mpm/view/Matrimonial/matrimonial_preferences_view.dart';
 import 'package:mpm/view/Matrimonial/matrimonial_store.dart';
 import 'package:mpm/view/Matrimonial/matrimonial_theme.dart';
 import 'package:mpm/view/Matrimonial/my_biodata_view.dart';
 
-class MatrimonialHomeView extends StatelessWidget {
+class MatrimonialHomeView extends StatefulWidget {
   const MatrimonialHomeView({super.key});
+
+  @override
+  State<MatrimonialHomeView> createState() => _MatrimonialHomeViewState();
+}
+
+class _MatrimonialHomeViewState extends State<MatrimonialHomeView> {
+  @override
+  void initState() {
+    super.initState();
+    MatrimonialStore.instance.refresh();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,12 +31,20 @@ class MatrimonialHomeView extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
+              if (!store.eligible && store.error == null && !store.loading)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    'Matrimonial is available to activated mandal members.',
+                    style: TextStyle(color: MatrimonialColors.muted, height: 1.4),
+                  ),
+                ),
               _ActionCard(
                 icon: Icons.search,
                 iconColor: MatrimonialColors.primary,
                 iconBackground: MatrimonialColors.primaryTint,
                 title: 'Browse profiles',
-                subtitle: 'Find a match in the mandal',
+                subtitle: store.canDiscover ? 'Find a match in the mandal' : 'Complete and approve biodata to search',
                 onTap: () {
                   Navigator.push(
                     context,
@@ -82,6 +102,22 @@ class MatrimonialHomeView extends StatelessWidget {
                     label: 'Shortlisted',
                     count: store.shortlisted.length,
                     onTap: () => _openList(context, MatrimonialListKind.shortlisted),
+                  ),
+                  _QuickAction(
+                    icon: Icons.block_outlined,
+                    label: 'Not Suitable',
+                    count: store.notSuitable.length,
+                    onTap: () => _openList(context, MatrimonialListKind.notSuitable),
+                  ),
+                  _QuickAction(
+                    icon: Icons.tune,
+                    label: 'Preferences',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const MatrimonialPreferencesView()),
+                      );
+                    },
                   ),
                   _QuickAction(
                     icon: Icons.shield_outlined,

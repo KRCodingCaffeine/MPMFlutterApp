@@ -22,12 +22,14 @@ class MatrimonialScaffold extends StatelessWidget {
     required this.body,
     this.bottom,
     this.onBack,
+    this.actions,
   });
 
   final String title;
   final Widget body;
   final Widget? bottom;
   final VoidCallback? onBack;
+  final List<Widget>? actions;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +47,7 @@ class MatrimonialScaffold extends StatelessWidget {
           icon: const Icon(Icons.arrow_back),
           onPressed: onBack ?? () => Navigator.pop(context),
         ),
+        actions: actions,
       ),
       body: body,
       bottomNavigationBar: bottom,
