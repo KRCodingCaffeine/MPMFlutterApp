@@ -47,7 +47,7 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
 
   void _handleStartupLogic() async {
     // Step 1: Ask notification permission
-    _requestNotificationPermission();
+    await _requestNotificationPermission();
 
     // Step 2: Firebase already initialized in main.dart
 
@@ -85,7 +85,7 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
     }
   }
 
-  void _requestNotificationPermission() async {
+  Future<void> _requestNotificationPermission() async {
     final status = await Permission.notification.status;
     if (!status.isGranted) {
       await Permission.notification.request();
@@ -146,36 +146,26 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
 
       debugPrint("iOS update check - Current version: $currentVersion, Bundle ID: $bundleId");
 
-      final url = "https://itunes.apple.com/lookup?bundleId=$bundleId";
-      final response = await http.get(Uri.parse(url));
+      final storeApp = await _lookupAppStore(bundleId);
+      if (storeApp == null) {
+        debugPrint("App not found in App Store for bundle ID: $bundleId");
+        return;
+      }
 
-      debugPrint("iOS update check - Response status: ${response.statusCode}");
+      final storeVersion = (storeApp['version'] ?? '').toString();
+      final appStoreUrl = _iosStoreUrl(storeApp);
 
-      if (response.statusCode == 200) {
-        final jsonData = json.decode(response.body);
-        debugPrint("iOS update check - Result count: ${jsonData['resultCount']}");
-        
-        if (jsonData['resultCount'] > 0) {
-          final storeVersion = jsonData['results'][0]['version'];
-          final appStoreUrl = jsonData['results'][0]['trackViewUrl'];
+      debugPrint("iOS update check - Store version: $storeVersion, Current: $currentVersion");
 
-          debugPrint("iOS update check - Store version: $storeVersion, Current: $currentVersion");
-
-          if (_isVersionNewer(storeVersion, currentVersion)) {
-            debugPrint("Update available! Showing update dialog.");
-            setState(() {
-              _updateRequired = true;
-              _updateCompleter = Completer<void>();
-            });
-            _showUpdateDialog(appStoreUrl);
-          } else {
-            debugPrint("No update needed - Store version ($storeVersion) is not newer than current ($currentVersion)");
-          }
-        } else {
-          debugPrint("App not found in App Store for bundle ID: $bundleId");
-        }
+      if (storeVersion.isNotEmpty && _isVersionNewer(storeVersion, currentVersion)) {
+        debugPrint("Update available! Showing update dialog.");
+        setState(() {
+          _updateRequired = true;
+          _updateCompleter = Completer<void>();
+        });
+        _showUpdateDialog(appStoreUrl);
       } else {
-        debugPrint("Failed to fetch App Store data. Status code: ${response.statusCode}");
+        debugPrint("No update needed - Store version ($storeVersion) is not newer than current ($currentVersion)");
       }
     } catch (e, stackTrace) {
       debugPrint("Update check failed (iOS): $e");
@@ -183,18 +173,99 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
     }
   }
 
-  bool _isVersionNewer(String storeVersion, String currentVersion) {
-    List<int> storeParts = storeVersion.split('.').map(int.parse).toList();
-    List<int> currentParts = currentVersion.split('.').map(int.parse).toList();
+  Future<Map<String, dynamic>?> _lookupAppStore(String bundleId) async {
+    const countries = ['in', 'us', ''];
+    for (final country in countries) {
+      try {
+        final query = <String, String>{'bundleId': bundleId};
+        if (country.isNotEmpty) {
+          query['country'] = country;
+        }
+        final uri = Uri.https('itunes.apple.com', '/lookup', query);
+        final response = await http.get(uri).timeout(const Duration(seconds: 8));
+        debugPrint("iOS update check - $uri status: ${response.statusCode}");
+        if (response.statusCode != 200) {
+          continue;
+        }
+        final jsonData = json.decode(response.body);
+        final resultCount = jsonData['resultCount'] ?? 0;
+        debugPrint("iOS update check - country=${country.isEmpty ? 'default' : country} result count: $resultCount");
+        if (resultCount is num && resultCount > 0 && jsonData['results'] is List) {
+          return Map<String, dynamic>.from(jsonData['results'][0] as Map);
+        }
+      } catch (e) {
+        debugPrint("iOS update lookup failed for country=${country.isEmpty ? 'default' : country}: $e");
+      }
+    }
+    return null;
+  }
 
-    for (int i = 0; i < storeParts.length; i++) {
-      if (i >= currentParts.length || storeParts[i] > currentParts[i]) {
+  String _iosStoreUrl(Map<String, dynamic> storeApp) {
+    final trackId = storeApp['trackId']?.toString().trim() ?? '';
+    if (trackId.isNotEmpty) {
+      return 'itms-apps://apps.apple.com/app/id$trackId';
+    }
+    final trackViewUrl = storeApp['trackViewUrl']?.toString().trim() ?? '';
+    if (trackViewUrl.isNotEmpty) {
+      return trackViewUrl;
+    }
+    return 'https://apps.apple.com/app/id6748281499';
+  }
+
+  List<int> _versionParts(String version) {
+    final cleaned = version.split('+').first.split('-').first.trim();
+    if (cleaned.isEmpty) {
+      return [0];
+    }
+    return cleaned.split('.').map((part) {
+      final match = RegExp(r'\d+').firstMatch(part);
+      return int.tryParse(match?.group(0) ?? '') ?? 0;
+    }).toList();
+  }
+
+  bool _isVersionNewer(String storeVersion, String currentVersion) {
+    final storeParts = _versionParts(storeVersion);
+    final currentParts = _versionParts(currentVersion);
+    final length = storeParts.length > currentParts.length
+        ? storeParts.length
+        : currentParts.length;
+
+    for (int i = 0; i < length; i++) {
+      final store = i < storeParts.length ? storeParts[i] : 0;
+      final current = i < currentParts.length ? currentParts[i] : 0;
+      if (store > current) {
         return true;
-      } else if (storeParts[i] < currentParts[i]) {
+      }
+      if (store < current) {
         return false;
       }
     }
     return false;
+  }
+
+  Future<void> _openStoreUrl(String appStoreUrl) async {
+    final candidates = <Uri>[Uri.parse(appStoreUrl)];
+    if (appStoreUrl.startsWith('itms-apps://')) {
+      candidates.add(Uri.parse(appStoreUrl.replaceFirst('itms-apps://', 'https://')));
+    } else if (appStoreUrl.startsWith('https://apps.apple.com/')) {
+      candidates.add(Uri.parse(appStoreUrl.replaceFirst('https://', 'itms-apps://')));
+    }
+
+    for (final uri in candidates) {
+      try {
+        final launched = await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+        );
+        if (launched) {
+          debugPrint("Launched app store URL: $uri");
+          return;
+        }
+        debugPrint("Store URL launch returned false: $uri");
+      } catch (e) {
+        debugPrint("Error launching app store URL $uri: $e");
+      }
+    }
   }
 
   void _showUpdateDialog(String appStoreUrl) {
@@ -266,19 +337,7 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
                     child: ElevatedButton(
                       onPressed: () async {
                         Navigator.of(ctx).pop();
-                        try {
-                          if (await canLaunchUrl(Uri.parse(appStoreUrl))) {
-                            await launchUrl(
-                              Uri.parse(appStoreUrl),
-                              mode: LaunchMode.externalApplication,
-                            );
-                            debugPrint("Launched app store URL: $appStoreUrl");
-                          } else {
-                            debugPrint("Cannot launch URL: $appStoreUrl");
-                          }
-                        } catch (e) {
-                          debugPrint("Error launching app store: $e");
-                        }
+                        await _openStoreUrl(appStoreUrl);
                         // Complete the completer after launching app store
                         if (_updateCompleter != null && !_updateCompleter!.isCompleted) {
                           _updateCompleter!.complete();
