@@ -44,7 +44,7 @@ class _MatrimonialHomeViewState extends State<MatrimonialHomeView> {
                 iconColor: MatrimonialColors.primary,
                 iconBackground: MatrimonialColors.primaryTint,
                 title: 'Browse profiles',
-                subtitle: store.canDiscover ? 'Find a match in the mandal' : 'Complete and approve biodata to search',
+                subtitle: store.eligible ? 'Find a match in the mandal' : 'Complete and publish biodata to search',
                 onTap: () {
                   Navigator.push(
                     context,
@@ -89,25 +89,25 @@ class _MatrimonialHomeViewState extends State<MatrimonialHomeView> {
                     icon: Icons.mail_outline,
                     label: 'Interests received',
                     count: store.receivedInterests.length,
-                    onTap: () => _openList(context, MatrimonialListKind.received),
+                    onTap: () { _openList(context, MatrimonialListKind.received); },
                   ),
                   _QuickAction(
                     icon: Icons.send_outlined,
                     label: 'Interests sent',
                     count: store.sentInterests.length,
-                    onTap: () => _openList(context, MatrimonialListKind.sent),
+                    onTap: () { _openList(context, MatrimonialListKind.sent); },
                   ),
                   _QuickAction(
                     icon: Icons.favorite_border,
                     label: 'Shortlisted',
                     count: store.shortlisted.length,
-                    onTap: () => _openList(context, MatrimonialListKind.shortlisted),
+                    onTap: () { _openList(context, MatrimonialListKind.shortlisted); },
                   ),
                   _QuickAction(
                     icon: Icons.block_outlined,
                     label: 'Not Suitable',
                     count: store.notSuitable.length,
-                    onTap: () => _openList(context, MatrimonialListKind.notSuitable),
+                    onTap: () { _openList(context, MatrimonialListKind.notSuitable); },
                   ),
                   _QuickAction(
                     icon: Icons.tune,
@@ -139,11 +139,14 @@ class _MatrimonialHomeViewState extends State<MatrimonialHomeView> {
     );
   }
 
-  void _openList(BuildContext context, MatrimonialListKind kind) {
-    Navigator.push(
+  Future<void> _openList(BuildContext context, MatrimonialListKind kind) async {
+    await MatrimonialStore.instance.loadLists();
+    if (!context.mounted) return;
+    await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => MatrimonialListsView(kind: kind)),
     );
+    await MatrimonialStore.instance.loadLists();
   }
 }
 
@@ -170,11 +173,18 @@ class _ActionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
+      elevation: 0,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        child: Padding(
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: MatrimonialColors.border),
+            boxShadow: MatrimonialColors.cardShadow,
+          ),
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
@@ -231,8 +241,8 @@ class _StatusBadge extends StatelessWidget {
         background = MatrimonialColors.primaryTint;
         foreground = MatrimonialColors.primaryText;
       case BiodataStatus.draft:
-        background = const Color(0xFFFFF4E5);
-        foreground = const Color(0xFFB45309);
+        background = MatrimonialColors.accentTint;
+        foreground = MatrimonialColors.primary;
       case BiodataStatus.notCreated:
         background = const Color(0xFFF3F4F6);
         foreground = MatrimonialColors.muted;
@@ -273,7 +283,13 @@ class _QuickAction extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        child: Padding(
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: MatrimonialColors.border),
+            boxShadow: MatrimonialColors.cardShadow,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
@@ -303,7 +319,7 @@ class _QuickAction extends StatelessWidget {
                   child: Text(
                     '$count',
                     style: const TextStyle(
-                      color: Color(0xFFB45309),
+                      color: MatrimonialColors.primary,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),

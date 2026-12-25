@@ -12,23 +12,31 @@ import 'package:mpm/view/Matrimonial/Biodata/matrimonial_residence_view.dart';
 import 'package:mpm/view/Matrimonial/Biodata/matrimonial_siblings_view.dart';
 import 'package:mpm/view/Matrimonial/Biodata/matrimonial_references_view.dart';
 import 'package:mpm/view/Matrimonial/Biodata/matrimonial_upload_view.dart';
+import 'package:mpm/view/Matrimonial/matrimonial_media_viewer.dart';
+import 'package:mpm/view/Matrimonial/matrimonial_profile_widgets.dart';
 import 'package:mpm/view/Matrimonial/matrimonial_store.dart';
 import 'package:mpm/view/Matrimonial/matrimonial_theme.dart';
 import 'package:mpm/view_model/controller/updateprofile/UdateProfileController.dart';
 
 class CreateBiodataView extends StatefulWidget {
-  const CreateBiodataView({super.key, this.existing, this.profileType});
+  const CreateBiodataView({
+    super.key,
+    this.existing,
+    this.profileType,
+    this.candidateMemberId,
+    this.startWithUpload = false,
+  });
 
   final MatrimonialBiodata? existing;
   final String? profileType;
+  final String? candidateMemberId;
+  final bool startWithUpload;
 
   @override
   State<CreateBiodataView> createState() => _CreateBiodataViewState();
 }
 
 class _CreateBiodataViewState extends State<CreateBiodataView> {
-  static const _headerYellow = Color(0xFFF5C400);
-  static const _continueGreen = Color(0xFF1B8A4A);
 
   static const _stepTitles = [
     'Personal Details',
@@ -40,7 +48,6 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
     'Nanihal Details',
     'Mamaji & Masiji',
     'Residence Address',
-    'Upload Biodata',
     'References',
   ];
   static const _stepIcons = [
@@ -53,14 +60,21 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
     Icons.groups,
     Icons.family_restroom_outlined,
     Icons.home_outlined,
-    Icons.upload_file,
     Icons.verified,
   ];
   int? _step;
   String? _profileType;
   String? _biodataFile;
   String? _photoPath;
+  bool _photoUploaded = false;
+  bool _biodataUploaded = false;
   String? _candidateMemberId;
+  bool _showUploadPage = false;
+  String? _uploadingKind;
+  String _memberName = '';
+  String _memberFirstName = '';
+  String _memberMobile = '';
+  String _memberEmail = '';
 
   DateTime? _dob;
   String _heightFeet = '';
@@ -126,11 +140,45 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
   void initState() {
     super.initState();
     final existing = widget.existing;
-    _profileType = _normalizeProfileType(widget.profileType);
+    final store = MatrimonialStore.instance;
+    _candidateMemberId = store.hasAccountBiodata
+        ? (store.activeCandidateMemberId ?? widget.candidateMemberId)
+        : (widget.candidateMemberId ??
+            store.activeCandidateMemberId ??
+            (store.loggedInMemberId.isEmpty ? null : store.loggedInMemberId));
+    if (_candidateMemberId != null) {
+      store.activeCandidateMemberId = _candidateMemberId;
+    }
+    _loadMemberIdentity();
+    _profileType = _normalizeProfileType(widget.profileType) ??
+        _normalizeProfileType(store.inferredProfileType(candidateMemberId: _candidateMemberId));
     if (existing != null) {
       _apply(existing);
+      _restoreUploads();
     } else {
+      _restoreUploads();
       _prefillFromProfile();
+      _step = null;
+      _showUploadPage = widget.startWithUpload;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final error = await MatrimonialStore.instance.loadCandidateProfile(
+          _candidateMemberId ?? MatrimonialStore.instance.loggedInMemberId,
+        );
+        if (!mounted) return;
+        if (error != null) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+          return;
+        }
+        final loaded = MatrimonialStore.instance.biodata;
+        _candidateMemberId = MatrimonialStore.instance.activeCandidateMemberId ?? _candidateMemberId;
+        setState(() {
+          _loadMemberIdentity();
+          if (loaded != null && MatrimonialStore.instance.hasBiodataContent) {
+            _apply(loaded);
+          }
+          _restoreUploads();
+        });
+      });
     }
   }
 
@@ -139,6 +187,14 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
     if (type == 'Bride' || type.toLowerCase() == 'female') return 'Bride';
     if (type == 'Groom' || type.toLowerCase() == 'male') return 'Groom';
     return null;
+  }
+
+  String get _screenTitle {
+    final name = _memberFirstName.isNotEmpty
+        ? _memberFirstName
+        : (_memberName.trim().isEmpty ? 'Member' : _memberName.trim().split(RegExp(r'\s+')).first);
+    final type = _profileType ?? 'Groom';
+    return 'Biodata for $name - $type';
   }
 
   void _apply(MatrimonialBiodata data) {
@@ -162,7 +218,9 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
     final paths = data.photoPaths.isNotEmpty
         ? data.photoPaths
         : [if (data.photoPath != null && data.photoPath!.isNotEmpty) data.photoPath!];
-    _biodataFile = paths.isEmpty ? null : paths.first;
+    _photoPath = paths.isEmpty ? null : paths.first;
+    _photoUploaded = _photoPath != null && _photoPath!.isNotEmpty;
+    _restoreUploads();
     _family = data.familyDetails.copy();
     if (_family.fatherName.isEmpty) _family.fatherName = data.fatherName;
     if (_family.fatherOccupation.isEmpty) _family.fatherOccupation = data.fatherOccupation;
@@ -233,12 +291,128 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
       ..addAll([for (var index = 0; index < _stepTitles.length; index++) if (_isStepCompleted(index)) index]);
   }
 
+  void _loadMemberIdentity() {
+    final store = MatrimonialStore.instance;
+    Map<String, dynamic>? candidate;
+    if (_candidateMemberId != null) {
+      for (final row in store.familyCandidates) {
+        if ('${row['member_id']}' == _candidateMemberId) {
+          candidate = row;
+          break;
+        }
+      }
+    }
+    final creatingForSelf = _candidateMemberId == null || _candidateMemberId == store.loggedInMemberId;
+    if (candidate != null) {
+      _memberFirstName = '${candidate['first_name'] ?? ''}'.trim();
+      if (_memberFirstName == 'null') _memberFirstName = '';
+      _memberName = [
+        _memberFirstName,
+        '${candidate['middle_name'] ?? ''}',
+        '${candidate['last_name'] ?? ''}',
+      ].where((part) => part.trim().isNotEmpty && part != 'null').join(' ');
+      _memberMobile = '${candidate['mobile'] ?? ''}'.trim() == 'null' ? '' : '${candidate['mobile'] ?? ''}'.trim();
+      _memberEmail = '${candidate['email'] ?? ''}'.trim() == 'null' ? '' : '${candidate['email'] ?? ''}'.trim();
+      final father = '${candidate['father_name'] ?? ''}'.trim();
+      final mother = '${candidate['mother_name'] ?? ''}'.trim();
+      if (_family.fatherName.isEmpty && father.isNotEmpty && father != 'null') _family.fatherName = father;
+      if (_family.motherName.isEmpty && mother.isNotEmpty && mother != 'null') _family.motherName = mother;
+    } else if (creatingForSelf) {
+      _memberName = store.memberName;
+      _memberFirstName = store.memberFirstName;
+      _memberMobile = store.memberMobile;
+      _memberEmail = store.memberEmail;
+      if (_family.fatherName.isEmpty) _family.fatherName = store.memberFatherName;
+      if (_family.motherName.isEmpty) _family.motherName = store.memberMotherName;
+    }
+    if (creatingForSelf && Get.isRegistered<UdateProfileController>()) {
+      final profile = Get.find<UdateProfileController>();
+      if (_memberFirstName.isEmpty) {
+        final first = profile.firstName.value.trim();
+        if (first.isNotEmpty && first != 'null') _memberFirstName = first;
+      }
+      if (_memberName.isEmpty) {
+        _memberName = [
+          profile.firstName.value,
+          profile.middleName.value,
+          profile.surName.value,
+        ].where((part) => part.trim().isNotEmpty && part != 'null').join(' ');
+      }
+      if (_memberMobile.isEmpty) {
+        _memberMobile = profile.mobileNumber.value.trim() == 'null' ? '' : profile.mobileNumber.value.trim();
+      }
+      if (_memberEmail.isEmpty) {
+        _memberEmail = profile.email.value.trim() == 'null' ? '' : profile.email.value.trim();
+      }
+      if (_family.fatherName.isEmpty) {
+        final father = profile.fathersName.value.trim();
+        if (father.isNotEmpty && father != 'null') _family.fatherName = father;
+      }
+      if (_family.motherName.isEmpty) {
+        final mother = profile.mothersName.value.trim();
+        if (mother.isNotEmpty && mother != 'null') _family.motherName = mother;
+      }
+    }
+    if (_memberFirstName.isEmpty && _memberName.isNotEmpty) {
+      _memberFirstName = _memberName.trim().split(RegExp(r'\s+')).first;
+    }
+  }
+
+  void _restoreUploads() {
+    final store = MatrimonialStore.instance;
+    if (store.hasUploadedPhoto) {
+      _photoPath = store.viewablePhotoPath;
+      _photoUploaded = true;
+    }
+    if (store.hasUploadedBiodataFile) {
+      _biodataFile = store.viewableBiodataPath;
+      _biodataUploaded = true;
+    }
+  }
+
   void _prefillFromProfile() {
-    if (!Get.isRegistered<UdateProfileController>()) return;
+    _loadMemberIdentity();
+    final store = MatrimonialStore.instance;
+    final candidate = store.candidateById(_candidateMemberId);
+    final creatingForSelf = _candidateMemberId == null || _candidateMemberId == store.loggedInMemberId;
+    final source = candidate ?? (creatingForSelf ? store.memberInfo : <String, dynamic>{});
+    final memberDob = '${source['dob'] ?? ''}'.trim();
+    if (_dob == null && memberDob.isNotEmpty && memberDob != 'null') {
+      _dob = DateTime.tryParse(memberDob) ?? _parseDob(memberDob);
+    }
+    final maritalId = '${source['marital_status_id'] ?? ''}';
+    if (_marital.isEmpty) {
+      _marital = _maritalFromLookup(maritalId, '');
+    }
+    if (!creatingForSelf || !Get.isRegistered<UdateProfileController>()) return;
     final profile = Get.find<UdateProfileController>();
     final dob = profile.dob.value.trim();
-    if (dob.isEmpty || dob == 'null') return;
-    _dob = DateTime.tryParse(dob) ?? _parseDob(dob);
+    if (_dob == null && dob.isNotEmpty && dob != 'null') {
+      _dob = DateTime.tryParse(dob) ?? _parseDob(dob);
+    }
+    if (_marital.isEmpty) {
+      _marital = _maritalFromLookup(profile.marital_status_id.value, profile.maritalStatus.value);
+    }
+  }
+
+  String _maritalFromLookup(String id, String label) {
+    switch (id) {
+      case '1':
+        return 'Married';
+      case '2':
+        return 'Single';
+      case '3':
+        return 'Widowed';
+      case '4':
+        return 'Divorced';
+    }
+    final text = label.trim().toLowerCase();
+    if (text.contains('widow')) return 'Widowed';
+    if (text.contains('divorc')) return 'Divorced';
+    if (text.contains('await')) return 'Awaiting divorce';
+    if (text.contains('married') && !text.contains('un')) return 'Married';
+    if (text.contains('single') || text.contains('unmarried')) return 'Single';
+    return '';
   }
 
   DateTime? _parseDob(String value) {
@@ -412,12 +586,207 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
     return null;
   }
 
-  bool _validateUpload() {
-    if (_biodataFile != null && _biodataFile!.isNotEmpty) return true;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Upload the biodata file')),
+  void _openUploadPage() {
+    setState(() {
+      _showUploadPage = true;
+      _step = null;
+    });
+  }
+
+  Future<void> _startPhotoUpload() async {
+    if (_uploadingKind != null) return;
+    final confirmed = await showMatrimonialConfirmDialog(
+      context,
+      title: 'Upload photo?',
+      message: 'Are you sure you want to upload a photo?',
     );
-    return false;
+    if (!confirmed || !mounted) return;
+    final path = await MatrimonialUploadView.pickPhoto(context);
+    if (path == null || !mounted) return;
+    await _uploadPhoto(path);
+  }
+
+  Future<void> _startBiodataUpload() async {
+    if (_uploadingKind != null) return;
+    final confirmed = await showMatrimonialConfirmDialog(
+      context,
+      title: 'Upload biodata?',
+      message:
+          'Are you sure you want to upload a biodata file? Matching details will be filled automatically from the PDF or Word file.',
+    );
+    if (!confirmed || !mounted) return;
+    final path = await MatrimonialUploadView.pickFile(
+      context,
+      extensions: const ['pdf', 'docx'],
+    );
+    if (path == null || !mounted) return;
+    await _uploadBiodata(path);
+  }
+
+  Future<void> _uploadPhoto(String path) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _uploadingKind = 'photo');
+    try {
+      await MatrimonialStore.instance.ensureProfile(
+        profileType: _profileType,
+        candidateMemberId: _candidateMemberId,
+      );
+      final error = await MatrimonialStore.instance.uploadFile(kind: 'photo', path: path);
+      if (!mounted) return;
+      if (error == null) {
+        setState(() {
+          _photoPath = path;
+          _photoUploaded = true;
+          _restoreUploads();
+        });
+        messenger.showSnackBar(const SnackBar(content: Text('Photo uploaded')));
+      } else {
+        messenger.showSnackBar(SnackBar(content: Text(error)));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    } finally {
+      if (mounted) setState(() => _uploadingKind = null);
+    }
+  }
+
+  Future<void> _uploadBiodata(String path) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _uploadingKind = 'biodata');
+    Map<String, dynamic> result = {'error': 'Upload failed', 'fields': <Map<String, dynamic>>[]};
+    try {
+      await MatrimonialStore.instance.ensureProfile(
+        profileType: _profileType,
+        candidateMemberId: _candidateMemberId,
+      );
+      result = await MatrimonialStore.instance.uploadBiodata(kind: 'biodata', path: path);
+    } catch (e) {
+      result = {'error': e.toString().replaceFirst('Exception: ', ''), 'fields': <Map<String, dynamic>>[]};
+    }
+    if (!mounted) return;
+    final error = result['error'] as String?;
+    final fields = List<Map<String, dynamic>>.from(result['fields'] as List? ?? []);
+    if (error != null) {
+      setState(() => _uploadingKind = null);
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    if (fields.isNotEmpty) {
+      _applyExtractedFields(fields);
+    }
+    String? saveError;
+    try {
+      saveError = await MatrimonialStore.instance.saveBiodata(
+        _collect(),
+        publish: false,
+        candidateMemberId: _candidateMemberId,
+      );
+    } catch (e) {
+      saveError = e.toString().replaceFirst('Exception: ', '');
+    }
+    if (!mounted) return;
+    setState(() {
+      _uploadingKind = null;
+      if (saveError == null) {
+        _biodataFile = path;
+        _biodataUploaded = true;
+      }
+      _savedSteps
+        ..clear()
+        ..addAll([for (var index = 0; index < _stepTitles.length; index++) if (_isStepCompleted(index)) index]);
+    });
+    if (saveError != null) {
+      messenger.showSnackBar(SnackBar(content: Text(saveError)));
+      return;
+    }
+    final filled = fields.where((item) => '${item['suggested_value'] ?? ''}'.trim().isNotEmpty).length;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          filled > 0
+              ? 'Biodata uploaded. $filled fields were filled from the file. Please check Personal details.'
+              : 'Biodata uploaded. We could not read extra fields — please fill the form.',
+        ),
+      ),
+    );
+    setState(() {
+      _showUploadPage = false;
+      _step = 0;
+    });
+  }
+
+  void _applyExtractedFields(List<Map<String, dynamic>> fields) {
+    for (final field in fields) {
+      final key = '${field['field_key']}';
+      final value = '${field['suggested_value'] ?? ''}'.trim();
+      final lookupId = '${field['lookup_id'] ?? ''}';
+      if (value.isEmpty) continue;
+      switch (key) {
+        case 'dob':
+          _dob = DateTime.tryParse(value) ?? _parseDob(value) ?? _dob;
+        case 'height_feet':
+          _heightFeet = _asFeet(value);
+        case 'height_inches':
+          _heightInches = _asInches(value);
+        case 'marital_status':
+          _marital = _maritalFromLookup(lookupId, value);
+        case 'father_name':
+          if (_family.fatherName.isEmpty) _family.fatherName = value;
+        case 'mother_name':
+          if (_family.motherName.isEmpty) _family.motherName = value;
+        case 'college_name':
+          if (_graduationCollege.text.trim().isEmpty) _graduationCollege.text = value;
+        case 'qualification_label':
+          if (_graduation.trim().isEmpty) _graduation = value;
+        case 'occupation':
+          _occupation = _occupationFromExtract(lookupId, value);
+        case 'city':
+          if (_workCity.text.trim().isEmpty) _workCity.text = value;
+          if (_residence.city.trim().isEmpty) _residence.city = value;
+      }
+    }
+  }
+
+  String _asFeet(String value) {
+    final number = value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (number.isEmpty) return value;
+    return '$number ft';
+  }
+
+  String _asInches(String value) {
+    final number = value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (number.isEmpty) return value;
+    return '$number inch';
+  }
+
+  String _occupationFromExtract(String id, String label) {
+    const byId = {
+      '1': 'Business',
+      '2': 'Service',
+      '3': 'Professional',
+      '4': 'Government Service',
+      '5': 'Private Service',
+      '6': 'Self Employed',
+      '7': 'Not Working',
+      '8': 'Student',
+      '9': 'Other',
+    };
+    if (byId.containsKey(id)) return byId[id]!;
+    for (final item in [
+      'Business',
+      'Service',
+      'Professional',
+      'Government Service',
+      'Private Service',
+      'Self Employed',
+      'Not Working',
+      'Student',
+      'Other',
+    ]) {
+      if (item.toLowerCase() == label.toLowerCase()) return item;
+    }
+    return label;
   }
 
   static const _sectionByStep = {
@@ -430,7 +799,7 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
     6: 'nanihal',
     7: 'maternal',
     8: 'residence',
-    10: 'references',
+    9: 'references',
   };
 
   Future<void> _save({required bool advance}) async {
@@ -446,26 +815,17 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
       messenger.showSnackBar(const SnackBar(content: Text('Select occupation')));
       return;
     }
-    if (step == 9 && !_validateUpload()) return;
-    if (step == 10 && (_references.isEmpty || _references.first.name.trim().isEmpty)) {
+    if (step == 9 && (_references.isEmpty || _references.first.name.trim().isEmpty)) {
       messenger.showSnackBar(const SnackBar(content: Text('Enter the first reference name')));
       return;
     }
     final data = _collect();
-    String? error;
-    if (step == 9) {
-      if (_photoPath != null && _photoPath!.isNotEmpty) {
-        error = await MatrimonialStore.instance.uploadFile(kind: 'photo', path: _photoPath!);
-      }
-      error ??= await MatrimonialStore.instance.uploadFile(kind: 'biodata', path: _biodataFile!);
-      error ??= await MatrimonialStore.instance.saveBiodata(data, publish: false);
-    } else {
-      error = await MatrimonialStore.instance.saveBiodata(
-        data,
-        publish: false,
-        section: _sectionByStep[step],
-      );
-    }
+    final error = await MatrimonialStore.instance.saveBiodata(
+      data,
+      publish: false,
+      section: _sectionByStep[step],
+      candidateMemberId: _candidateMemberId,
+    );
     if (!mounted) return;
     if (error != null) {
       messenger.showSnackBar(SnackBar(content: Text(error)));
@@ -485,16 +845,16 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
   }
 
   void _back() {
+    if (_showUploadPage) {
+      setState(() => _showUploadPage = false);
+      return;
+    }
     final step = _step;
     if (step != null) {
       setState(() {
         if (!_isStepCompleted(step)) _savedSteps.remove(step);
         _step = null;
       });
-      return;
-    }
-    if (_profileType != null && widget.existing == null && widget.profileType == null) {
-      setState(() => _profileType = null);
       return;
     }
     Navigator.pop(context);
@@ -510,7 +870,11 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
 
   Future<void> _submit() async {
     if (!_canSubmit) return;
-    final error = await MatrimonialStore.instance.saveBiodata(_collect(), publish: true);
+    final error = await MatrimonialStore.instance.saveBiodata(
+      _collect(),
+      publish: true,
+      candidateMemberId: _candidateMemberId,
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(error ?? 'Biodata is now live for mandal members')),
@@ -528,7 +892,7 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(primary: _headerYellow, onPrimary: Colors.black),
+            colorScheme: const ColorScheme.light(primary: MatrimonialColors.primary, onPrimary: Colors.white),
           ),
           child: child ?? const SizedBox.shrink(),
         );
@@ -540,247 +904,301 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
   @override
   Widget build(BuildContext context) {
     final step = _step;
-    final choosingType = _profileType == null;
+    final onUploadPage = _showUploadPage;
     return PopScope(
-      canPop: choosingType,
+      canPop: step == null && !onUploadPage,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
       child: MatrimonialScaffold(
-        title: choosingType
-            ? 'Create biodata'
-            : step == null
-                ? 'Create ${_profileType!.toLowerCase()} biodata'
-                : _stepTitles[step],
+        title: _screenTitle,
         onBack: _back,
-        body: choosingType
-            ? _profileTypePicker()
+        backgroundColor: step == null && !onUploadPage ? MatrimonialColors.background : Colors.white,
+        actions: [
+          if (!onUploadPage)
+            IconButton(
+              tooltip: 'Upload biodata',
+              icon: const Icon(Icons.upload_file),
+              onPressed: _openUploadPage,
+            ),
+        ],
+        bottom: onUploadPage
+            ? MatrimonialBottomBar(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MatrimonialMediaActions(
+                      showPhoto: _photoUploaded,
+                      showBiodata: _biodataUploaded,
+                      onViewPhoto: () => MatrimonialMediaViewer.viewPhoto(
+                        context,
+                        MatrimonialStore.instance.viewablePhotoPath.isNotEmpty
+                            ? MatrimonialStore.instance.viewablePhotoPath
+                            : _photoPath,
+                      ),
+                      onViewBiodata: () => MatrimonialMediaViewer.viewBiodata(
+                        context,
+                        MatrimonialStore.instance.viewableBiodataPath.isNotEmpty
+                            ? MatrimonialStore.instance.viewableBiodataPath
+                            : _biodataFile,
+                      ),
+                    ),
+                    if (_photoUploaded || _biodataUploaded) const SizedBox(height: 10),
+                    FilledButton(
+                      onPressed: _uploadingKind == null
+                          ? () => setState(() {
+                                _showUploadPage = false;
+                                _step = null;
+                              })
+                          : null,
+                      style: MatrimonialColors.primaryButton,
+                      child: const Text('Continue to form', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                    ),
+                  ],
+                ),
+              )
+            : step == null
+                ? null
+                : SafeArea(
+                    child: Container(
+                      color: Colors.white,
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      child: _actions(),
+                    ),
+                  ),
+        body: onUploadPage
+            ? _uploadPage()
             : step == null
                 ? _stepMenu()
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                    children: [
-                      ...switch (step) {
-                        0 => [_personalForm()],
-                        1 => [_educationForm()],
-                        2 => [_occupationForm()],
-                        3 => [
-                            MatrimonialFamilyView(
-                              initial: _family,
-                              onChanged: (value) => _family = value,
-                            ),
-                          ],
-                        4 => [
-                            MatrimonialSiblingsView(
-                              initial: _siblings,
-                              onChanged: (value) => _siblings = value,
-                            ),
-                          ],
-                        5 => [
-                            MatrimonialChachaView(
-                              initial: _paternalRelatives,
-                              onChanged: (value) => _paternalRelatives = value,
-                            ),
-                          ],
-                        6 => [
-                            MatrimonialNanihalView(
-                              initial: _nanihal,
-                              onChanged: (value) => _nanihal = value,
-                            ),
-                          ],
-                        7 => [
-                            MatrimonialMamaView(
-                              initial: _maternalRelatives,
-                              onChanged: (value) => _maternalRelatives = value,
-                            ),
-                          ],
-                        8 => [
-                            MatrimonialResidenceView(
-                              initial: _residence,
-                              onChanged: (value) => _residence = value,
-                            ),
-                          ],
-                        9 => [
-                            MatrimonialUploadView(
-                              biodataPath: _biodataFile,
-                              photoPath: _photoPath,
-                              onBiodataPicked: (path) => setState(() => _biodataFile = path),
-                              onPhotoPicked: (path) => setState(() => _photoPath = path),
-                              onUpload: () => _save(advance: false),
-                            ),
-                          ],
-                        _ => [
-                            MatrimonialReferencesView(
-                              initial: _references,
-                              onChanged: (value) => _references = value,
-                            ),
-                          ],
-                      },
-                      const SizedBox(height: 8),
-                      if (step != 9) _actions(),
-                    ],
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: [
+                  Text(
+                    _stepTitles[step],
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
+                  const SizedBox(height: 16),
+                  ...switch (step) {
+                    0 => [_personalForm()],
+                    1 => [_educationForm()],
+                    2 => [_occupationForm()],
+                    3 => [
+                        MatrimonialFamilyView(
+                          initial: _family,
+                          onChanged: (value) => _family = value,
+                        ),
+                      ],
+                    4 => [
+                        MatrimonialSiblingsView(
+                          initial: _siblings,
+                          onChanged: (value) => _siblings = value,
+                        ),
+                      ],
+                    5 => [
+                        MatrimonialChachaView(
+                          initial: _paternalRelatives,
+                          onChanged: (value) => _paternalRelatives = value,
+                        ),
+                      ],
+                    6 => [
+                        MatrimonialNanihalView(
+                          initial: _nanihal,
+                          onChanged: (value) => _nanihal = value,
+                        ),
+                      ],
+                    7 => [
+                        MatrimonialMamaView(
+                          initial: _maternalRelatives,
+                          onChanged: (value) => _maternalRelatives = value,
+                        ),
+                      ],
+                    8 => [
+                        MatrimonialResidenceView(
+                          initial: _residence,
+                          onChanged: (value) => _residence = value,
+                        ),
+                      ],
+                    _ => [
+                        MatrimonialReferencesView(
+                          initial: _references,
+                          onChanged: (value) => _references = value,
+                        ),
+                      ],
+                  },
+                ],
+              ),
       ),
     );
   }
 
-  Future<void> _selectType(String type) async {
-    setState(() => _profileType = type);
-    final error = await MatrimonialStore.instance.ensureProfile(
-      profileType: type,
-      candidateMemberId: _candidateMemberId,
-    );
-    if (!mounted || error == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
-  }
-
-  Widget _profileTypePicker() {
-    final candidates = MatrimonialStore.instance.familyCandidates;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
-      child: Column(
-        children: [
-          if (candidates.length > 1) ...[
-            DropdownButtonFormField<String>(
-              value: _candidateMemberId,
-              decoration: const InputDecoration(labelText: 'Creating biodata for'),
-              items: [
-                for (final row in candidates)
-                  DropdownMenuItem(
-                    value: '${row['member_id']}',
-                    child: Text(
-                      '${row['first_name'] ?? ''} ${row['last_name'] ?? ''} (${row['member_code'] ?? row['member_id']})',
-                    ),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _candidateMemberId = value),
-            ),
-            const SizedBox(height: 16),
-          ],
-          const Text(
-            'Are you creating biodata for a Bride or a Groom?',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.3),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Select one to continue to the biodata form',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: MatrimonialColors.muted),
-          ),
-          const SizedBox(height: 28),
-          _profileTypeCard(
-            title: 'Bride',
-            subtitle: 'Create biodata for a bride',
-            icon: Icons.favorite_outline,
-            onTap: () => _selectType('Bride'),
-          ),
-          const SizedBox(height: 12),
-          _profileTypeCard(
-            title: 'Groom',
-            subtitle: 'Create biodata for a groom',
-            icon: Icons.person_outline,
-            onTap: () => _selectType('Groom'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _profileTypeCard({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: MatrimonialColors.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                height: 52,
-                width: 52,
-                decoration: const BoxDecoration(
-                  color: MatrimonialColors.primaryTint,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: MatrimonialColors.primaryText),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 4),
-                    Text(subtitle, style: const TextStyle(fontSize: 13, color: MatrimonialColors.muted)),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: MatrimonialColors.muted),
-            ],
-          ),
+  Widget _uploadPage() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        const Text(
+          'Upload biodata',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
-      ),
+        const SizedBox(height: 8),
+        const Text(
+          'Photo and biodata are uploaded separately. Tap one option, confirm, then choose the file.',
+          style: TextStyle(fontSize: 13, color: MatrimonialColors.muted, height: 1.4),
+        ),
+        const SizedBox(height: 16),
+        MatrimonialUploadView(
+          photoPath: _photoPath,
+          biodataPath: _biodataFile,
+          photoBusy: _uploadingKind == 'photo',
+          biodataBusy: _uploadingKind == 'biodata',
+          onPhotoTap: _startPhotoUpload,
+          onBiodataTap: _startBiodataUpload,
+        ),
+      ],
     );
   }
 
   Widget _stepMenu() {
     final ready = _canSubmit;
-    return ColoredBox(
-      color: Colors.white,
-      child: Column(
-        children: [
-          Expanded(
-            child: ListView.builder(
-              itemCount: _stepTitles.length,
-              itemBuilder: (context, index) {
-                return Column(
-                  children: [
-                    ListTile(
-                      leading: Icon(_stepIcons[index], color: Colors.black),
-                      title: Text(_stepTitles[index], style: const TextStyle(fontSize: 16)),
-                      trailing: _stepMark(index),
-                      onTap: () => setState(() => _step = index),
-                    ),
-                    const Divider(height: 1, thickness: 1, color: Color(0xFFE6E8EC)),
-                  ],
-                );
-              },
+    final uploaded = _photoUploaded || _biodataUploaded;
+    final completed = [
+      for (var index = 0; index < _stepTitles.length; index++)
+        if (_savedSteps.contains(index) && _isStepCompleted(index)) index,
+    ].length;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: MatrimonialColors.border),
+              boxShadow: MatrimonialColors.cardShadow,
             ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: FilledButton(
-                onPressed: ready ? _submit : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _continueGreen,
-                  disabledBackgroundColor: const Color(0xFFD1D5DB),
-                  foregroundColor: Colors.white,
-                  disabledForegroundColor: Colors.white,
-                  elevation: 0,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _memberName.trim().isEmpty ? 'Edit biodata' : _memberName,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
-                child: const Text('Submit', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-              ),
+                const SizedBox(height: 4),
+                Text(
+                  '${_profileType ?? 'Groom'} · $completed of ${_stepTitles.length} sections complete',
+                  style: const TextStyle(fontSize: 13, color: MatrimonialColors.muted),
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: _stepTitles.isEmpty ? 0 : completed / _stepTitles.length,
+                    minHeight: 8,
+                    backgroundColor: MatrimonialColors.primaryTint,
+                    color: MatrimonialColors.primary,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: MatrimonialColors.border),
+              ),
+              leading: Container(
+                height: 38,
+                width: 38,
+                decoration: BoxDecoration(
+                  color: MatrimonialColors.primaryTint,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.upload_file, color: MatrimonialColors.primary, size: 20),
+              ),
+              title: const Text('Upload biodata', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              subtitle: Text(
+                uploaded
+                    ? 'File uploaded — you can replace it'
+                    : 'Optional — PDF or DOCX, we fill matching fields',
+                style: const TextStyle(fontSize: 12, color: MatrimonialColors.muted),
+              ),
+              trailing: Icon(
+                uploaded ? Icons.check_circle : Icons.arrow_forward_ios,
+                size: uploaded ? 22 : 16,
+                color: uploaded ? MatrimonialColors.success : Colors.black54,
+              ),
+              onTap: _openUploadPage,
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            itemCount: _stepTitles.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              return Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: const BorderSide(color: MatrimonialColors.border),
+                  ),
+                  leading: Container(
+                    height: 38,
+                    width: 38,
+                    decoration: BoxDecoration(
+                      color: MatrimonialColors.primaryTint,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(_stepIcons[index], color: MatrimonialColors.primary, size: 20),
+                  ),
+                  title: Text(_stepTitles[index], style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  trailing: _stepMark(index),
+                  onTap: () => setState(() => _step = index),
+                ),
+              );
+            },
+          ),
+        ),
+        MatrimonialBottomBar(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MatrimonialMediaActions(
+                showPhoto: _photoUploaded,
+                showBiodata: _biodataUploaded,
+                onViewPhoto: () => MatrimonialMediaViewer.viewPhoto(
+                  context,
+                  MatrimonialStore.instance.viewablePhotoPath.isNotEmpty
+                      ? MatrimonialStore.instance.viewablePhotoPath
+                      : _photoPath,
+                ),
+                onViewBiodata: () => MatrimonialMediaViewer.viewBiodata(
+                  context,
+                  MatrimonialStore.instance.viewableBiodataPath.isNotEmpty
+                      ? MatrimonialStore.instance.viewableBiodataPath
+                      : _biodataFile,
+                ),
+              ),
+              if (_photoUploaded || _biodataUploaded) const SizedBox(height: 10),
+              FilledButton(
+                onPressed: ready ? _submit : null,
+                style: MatrimonialColors.primaryButton,
+                child: const Text('Submit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -793,10 +1211,10 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
 
   Widget _stepMark(int index) {
     if (_savedSteps.contains(index) && _isStepCompleted(index)) {
-      return const Icon(Icons.check_circle, color: Colors.green);
+      return const Icon(Icons.check_circle, color: MatrimonialColors.success);
     }
     if (_stepStarted(index)) {
-      return const Icon(Icons.error, color: Color(0xFFD32F2F));
+      return const Icon(Icons.error, color: MatrimonialColors.danger);
     }
     return const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.black54);
   }
@@ -835,8 +1253,6 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
             _filled(_residence.city) &&
             _filled(_residence.state);
       case 9:
-        return _biodataFile != null && _biodataFile!.isNotEmpty;
-      case 10:
         return _references.length >= 4 &&
             _references.take(4).every(
               (item) =>
@@ -939,8 +1355,6 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
             _filled(_residence.city) ||
             _filled(_residence.state);
       case 9:
-        return _biodataFile != null && _biodataFile!.isNotEmpty;
-      case 10:
         return _references.any(
           (item) =>
               _filled(item.name) || _filled(item.mobile) || _filled(item.email) || _filled(item.relationship),
@@ -978,14 +1392,8 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
           flex: 2,
           child: FilledButton(
             onPressed: () => _save(advance: false),
-            style: FilledButton.styleFrom(
-              backgroundColor: _headerYellow,
-              foregroundColor: Colors.black,
-              elevation: 0,
-              minimumSize: const Size.fromHeight(46),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-            ),
-            child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            style: MatrimonialColors.accentButton,
+            child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
           ),
         ),
         const SizedBox(width: 10),
@@ -993,18 +1401,11 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
           flex: 4,
           child: FilledButton(
             onPressed: () => _save(advance: true),
-            style: FilledButton.styleFrom(
-              backgroundColor: _continueGreen,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              minimumSize: const Size.fromHeight(46),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-            ),
+            style: MatrimonialColors.primaryButton,
             child: Text(
-              last ? 'Save biodata' : 'Save & Continue To Next Step',
+              last ? 'Save biodata' : 'Save & Continue',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
             ),
           ),
         ),
@@ -1014,6 +1415,9 @@ class _CreateBiodataViewState extends State<CreateBiodataView> {
 
   Widget _personalForm() {
     return MatrimonialPersonalView(
+      memberName: _memberName,
+      memberMobile: _memberMobile,
+      memberEmail: _memberEmail,
       dobLabel: _dob == null ? 'dd/mm/yyyy' : DateFormat('dd/MM/yyyy').format(_dob!),
       onPickDob: _pickDob,
       heightFeet: _heightFeet,

@@ -5,6 +5,9 @@ import 'package:mpm/view/Matrimonial/matrimonial_theme.dart';
 class MatrimonialPersonalView extends StatelessWidget {
   const MatrimonialPersonalView({
     super.key,
+    this.memberName = '',
+    this.memberMobile = '',
+    this.memberEmail = '',
     required this.dobLabel,
     required this.onPickDob,
     required this.heightFeet,
@@ -34,6 +37,9 @@ class MatrimonialPersonalView extends StatelessWidget {
     required this.about,
   });
 
+  final String memberName;
+  final String memberMobile;
+  final String memberEmail;
   final String dobLabel;
   final VoidCallback onPickDob;
   final String heightFeet;
@@ -109,6 +115,16 @@ class MatrimonialPersonalView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _readonly('Full name', memberName),
+        _readonly('Mobile', memberMobile),
+        _readonly('Email', memberEmail),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 14),
+          child: Text(
+            'Name, mobile and email come from your MPM membership. Update them in Profile if they are wrong.',
+            style: TextStyle(fontSize: 12, color: MatrimonialColors.muted, height: 1.4),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: Column(
@@ -120,7 +136,7 @@ class MatrimonialPersonalView extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
                 child: InputDecorator(
                   decoration: BiodataFields.decoration(
-                    suffix: const Icon(Icons.calendar_today_outlined, size: 18, color: Color(0xFF6B7280)),
+                    suffix: const Icon(Icons.calendar_today_outlined, size: 18, color: MatrimonialColors.muted),
                   ),
                   child: Text(
                     dobLabel,
@@ -159,7 +175,7 @@ class MatrimonialPersonalView extends StatelessWidget {
               const Text.rich(
                 TextSpan(
                   text: 'Birth Time ',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF374151)),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: MatrimonialColors.text),
                   children: [
                     TextSpan(text: '(12 Hours Format)', style: TextStyle(color: BiodataFields.requiredRed, fontSize: 12)),
                     TextSpan(text: ' *', style: TextStyle(color: BiodataFields.requiredRed)),
@@ -236,6 +252,28 @@ class MatrimonialPersonalView extends StatelessWidget {
           maxLines: 6,
         ),
       ],
+    );
+  }
+
+  Widget _readonly(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          BiodataFields.label(label),
+          InputDecorator(
+            decoration: BiodataFields.decoration(),
+            child: Text(
+              value.isEmpty ? 'Not on your membership yet' : value,
+              style: TextStyle(
+                fontSize: 14,
+                color: value.isEmpty ? MatrimonialColors.muted : MatrimonialColors.text,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

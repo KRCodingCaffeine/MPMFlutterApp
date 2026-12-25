@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mpm/view/Matrimonial/Biodata/biodata_fields.dart';
+import 'package:mpm/view/Matrimonial/matrimonial_theme.dart';
 
 class BiodataRelativeCard extends StatelessWidget {
   const BiodataRelativeCard({
@@ -55,7 +56,12 @@ class BiodataRelativeCard extends StatelessWidget {
             : (maleNameLabel ?? "$who's Name");
     return Container(
       width: double.infinity,
-      color: background,
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: MatrimonialColors.border),
+      ),
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

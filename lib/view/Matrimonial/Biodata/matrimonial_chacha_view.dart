@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mpm/view/Matrimonial/Biodata/biodata_fields.dart';
 import 'package:mpm/view/Matrimonial/Biodata/biodata_relative_card.dart';
 import 'package:mpm/view/Matrimonial/matrimonial_store.dart';
+import 'package:mpm/view/Matrimonial/matrimonial_theme.dart';
 
 class MatrimonialChachaView extends StatefulWidget {
   const MatrimonialChachaView({
@@ -63,7 +64,7 @@ class _ChachaEditors {
 
 class _MatrimonialChachaViewState extends State<MatrimonialChachaView> {
   static const _relations = ['Tauji', 'Chachaji', 'Bhuaji'];
-  static const _colors = [Color(0xFFE8F4FC), Color(0xFFE7F6EA), Colors.white];
+  static const _colors = [MatrimonialColors.primaryTint, Colors.white, MatrimonialColors.accentTint];
 
   late final List<_ChachaEditors> _people;
   bool _closed = false;

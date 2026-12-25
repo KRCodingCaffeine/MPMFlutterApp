@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:mpm/view/Matrimonial/matrimonial_theme.dart';
 
 class BiodataFields {
-  static const headerYellow = Color(0xFFF5C400);
-  static const requiredRed = Color(0xFFD32F2F);
-  static const fieldBorder = Color(0xFFD0D5DD);
-  static const groupLine = Color(0xFFF0D56A);
+  static const headerYellow = MatrimonialColors.accent;
+  static const requiredRed = MatrimonialColors.danger;
+  static const fieldBorder = Colors.black;
+  static const groupLine = MatrimonialColors.border;
 
   static Widget label(String text, {bool required = false, Color? color}) {
     return Padding(
@@ -13,7 +13,7 @@ class BiodataFields {
       child: Text.rich(
         TextSpan(
           text: text,
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: color ?? const Color(0xFF374151)),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: color ?? MatrimonialColors.text),
           children: [
             if (required) const TextSpan(text: ' *', style: TextStyle(color: requiredRed)),
           ],
@@ -38,7 +38,7 @@ class BiodataFields {
       hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
       prefixIcon: prefix,
       suffixIcon: suffix,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       border: outline(),
       enabledBorder: outline(),
       focusedBorder: outline(color: MatrimonialColors.primary),
@@ -47,7 +47,6 @@ class BiodataFields {
 
   static OutlineInputBorder outline({Color color = fieldBorder}) {
     return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(4),
       borderSide: BorderSide(color: color),
     );
   }
@@ -69,8 +68,7 @@ class BiodataFields {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: fieldBorder),
+                border: Border.all(color: Colors.black),
               ),
               child: const Text('+91', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
@@ -153,7 +151,7 @@ class BiodataFields {
       hint: hint == null
           ? null
           : Text(hint, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13)),
-      icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF6B7280)),
+      icon: const Icon(Icons.keyboard_arrow_down, color: MatrimonialColors.muted),
       items: [
         for (final item in choices)
           DropdownMenuItem(

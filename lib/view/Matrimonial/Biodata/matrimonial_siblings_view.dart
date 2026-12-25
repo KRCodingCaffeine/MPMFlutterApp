@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mpm/view/Matrimonial/Biodata/biodata_fields.dart';
 import 'package:mpm/view/Matrimonial/Biodata/biodata_relative_card.dart';
 import 'package:mpm/view/Matrimonial/matrimonial_store.dart';
+import 'package:mpm/view/Matrimonial/matrimonial_theme.dart';
 
 class MatrimonialSiblingsView extends StatefulWidget {
   const MatrimonialSiblingsView({
@@ -63,7 +64,7 @@ class _RelativeEditors {
 
 class _MatrimonialSiblingsViewState extends State<MatrimonialSiblingsView> {
   static const _relations = ['Elder Brother', 'Younger Brother', 'Elder Sister', 'Younger Sister'];
-  static const _colors = [Color(0xFFE8F4FC), Color(0xFFE7F6EA), Colors.white];
+  static const _colors = [MatrimonialColors.primaryTint, Colors.white, MatrimonialColors.accentTint];
 
   late final List<_RelativeEditors> _people;
   bool _closed = false;
