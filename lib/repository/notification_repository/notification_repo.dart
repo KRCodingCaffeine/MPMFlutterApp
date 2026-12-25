@@ -61,6 +61,7 @@ class NotificationRepository {
       // Add form data fields - only notification_queue_id is needed
       request.fields.addAll({
         'notification_queue_id': notificationId.toString(),
+        'member_id': userData.memberId ?? '',
       });
 
       _logRequestDetails(request, 'Mark Notification Read');
@@ -105,9 +106,9 @@ class NotificationRepository {
       final uri = Uri.parse(Urls.mark_notification_read_url);
       var request = http.MultipartRequest('POST', uri);
 
-      // Add form data fields - only notification_queue_id is needed
       request.fields.addAll({
         'notification_queue_id': notificationId.toString(),
+        'member_id': userData.memberId ?? '',
       });
 
       _logRequestDetails(request, 'Mark Notification Read');
@@ -157,12 +158,13 @@ class NotificationRepository {
       debugPrint("🔍 Starting deleteNotification for ID: $notificationId");
       debugPrint("🌐 API URL: ${Urls.delete_notification_url}");
 
+      final userData = await SessionManager.getSession();
       final uri = Uri.parse(Urls.delete_notification_url);
       var request = http.MultipartRequest('POST', uri);
 
-      // Add form data fields - only notification_queue_id is needed
       request.fields.addAll({
         'notification_queue_id': notificationId.toString(),
+        'member_id': userData?.memberId ?? '',
       });
 
       _logRequestDetails(request, 'Delete Notification');

@@ -7,6 +7,7 @@ import 'package:mpm/repository/notification_repository/notification_repo.dart';
 import 'package:mpm/utils/NotificationDatabase.dart';
 import 'package:mpm/utils/Session.dart';
 import 'package:mpm/utils/notification_service.dart';
+import 'package:mpm/utils/notification_visibility.dart';
 import 'package:mpm/data/response/status.dart';
 import 'package:mpm/route/route_name.dart';
 
@@ -44,8 +45,7 @@ class NotificationApiController extends GetxController with WidgetsBindingObserv
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _ensureLocalDataBelongsToCurrentUser();
-      _simpleSyncWithServer();
+      bindCurrentUser();
     }
   }
 
@@ -54,17 +54,7 @@ class NotificationApiController extends GetxController with WidgetsBindingObserv
     debugPrint('🚀 Initializing notifications...');
     isLoading.value = true;
     try {
-      await _ensureLocalDataBelongsToCurrentUser();
-      // Always sync with server first to get latest data
-      debugPrint('🔄 Step 1: Syncing with server...');
-      await _simpleSyncWithServer().timeout(
-        const Duration(seconds: 10),
-        onTimeout: () {
-          debugPrint('⏰ Server sync timed out, loading local data');
-          // If server times out, load local data
-          loadLocalNotifications();
-        },
-      );
+      await bindCurrentUser(syncWithServer: true);
 
       debugPrint('✅ Notifications initialized - Local: ${notificationList.length}, Unread: ${unreadCount.value}');
     } catch (e) {
@@ -78,7 +68,7 @@ class NotificationApiController extends GetxController with WidgetsBindingObserv
     }
   }
 
-  Future<void> _ensureLocalDataBelongsToCurrentUser() async {
+  Future<void> bindCurrentUser({bool syncWithServer = true}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final currentUser = await SessionManager.getSession();
@@ -86,34 +76,75 @@ class NotificationApiController extends GetxController with WidgetsBindingObserv
       final lastOwnerId = prefs.getString(_lastNotificationOwnerKey);
 
       if (currentUserId == null || currentUserId.isEmpty) {
+        await _clearVisibleNotificationState();
         return;
       }
 
-      // First login in this install/session for notifications.
       if (lastOwnerId == null || lastOwnerId.isEmpty) {
-        await prefs.setString(_lastNotificationOwnerKey, currentUserId);
-        return;
+        await NotificationDatabase.instance.assignLegacyRowsToMember(currentUserId);
+      } else if (lastOwnerId != currentUserId) {
+        debugPrint('👤 Notification owner changed: $lastOwnerId -> $currentUserId');
+        await NotificationDatabase.instance.deleteUnscopedNotifications();
+        await NotificationService.resetLocalNotificationStateForUserSwitch();
+      } else {
+        await NotificationDatabase.instance.assignLegacyRowsToMember(currentUserId);
       }
 
-      if (lastOwnerId == currentUserId) {
-        return;
-      }
-
-      debugPrint('👤 Notification owner changed: $lastOwnerId -> $currentUserId');
-      await NotificationDatabase.instance.deleteAllNotifications();
-      await NotificationService.resetLocalNotificationStateForUserSwitch();
       await prefs.setString(_lastNotificationOwnerKey, currentUserId);
-      await loadLocalNotifications();
-      debugPrint('✅ Cleared old user notification state after account switch');
+
+      if (syncWithServer) {
+        await _simpleSyncWithServer().timeout(
+          const Duration(seconds: 10),
+          onTimeout: () {
+            debugPrint('⏰ Server sync timed out, loading local data');
+            loadLocalNotifications();
+          },
+        );
+      } else {
+        await loadLocalNotifications();
+      }
     } catch (e) {
-      debugPrint('❌ Error ensuring user-scoped notifications: $e');
+      debugPrint('❌ Error binding notifications to current user: $e');
+      await loadLocalNotifications();
     }
+  }
+
+  Future<void> onLogout() async {
+    try {
+      notificationList.clear();
+      unreadCount.value = 0;
+      unreadEventCount.value = 0;
+      unreadOfferCount.value = 0;
+      unreadDefaultCount.value = 0;
+      unreadSaraswaniCount.value = 0;
+      unreadTripsCount.value = 0;
+      await NotificationService.resetLocalNotificationStateForUserSwitch();
+      debugPrint('✅ Notification UI/badge cleared on logout');
+    } catch (e) {
+      debugPrint('❌ Error clearing notifications on logout: $e');
+    }
+  }
+
+  Future<void> _clearVisibleNotificationState() async {
+    notificationList.value = [];
+    unreadCount.value = 0;
+    unreadEventCount.value = 0;
+    unreadOfferCount.value = 0;
+    unreadDefaultCount.value = 0;
+    unreadSaraswaniCount.value = 0;
+    unreadTripsCount.value = 0;
+    await NotificationService.updateBadgeCount(0);
   }
 
   /// Load notifications from local database
   Future<void> loadLocalNotifications() async {
     try {
       debugPrint('📱 Loading local notifications...');
+      final currentMemberId = await NotificationDatabase.instance.currentMemberId();
+      if (currentMemberId == null) {
+        await _clearVisibleNotificationState();
+        return;
+      }
       await NotificationDatabase.instance.markPastEventOrTripNotificationsAsRead();
 
       final notifications = await NotificationDatabase.instance.getAllNotifications();
@@ -142,8 +173,8 @@ class NotificationApiController extends GetxController with WidgetsBindingObserv
       unreadSaraswaniCount.value = await NotificationDatabase.instance.getUnreadNotificationCountByType('saraswani');
       unreadTripsCount.value = await NotificationDatabase.instance.getUnreadNotificationCountByType('trips');
       
-      // App icon + bottom-nav badge only reflect default notifications shown in the list.
-      await NotificationService.updateBadgeCount(unreadDefaultCount.value);
+      // App icon shows every unread item. Bottom nav still uses default-only.
+      await NotificationService.updateBadgeCount(unreadCountValue);
       
       debugPrint('📊 Local notifications loaded: ${notificationList.length}, unread: $unreadCount, events: $unreadEventCount, offers: $unreadOfferCount, default: $unreadDefaultCount');
       
@@ -213,6 +244,12 @@ class NotificationApiController extends GetxController with WidgetsBindingObserv
 
       debugPrint('📡 Server has ${response.notifications.length} notifications');
 
+      final currentMemberId = await NotificationDatabase.instance.currentMemberId();
+      if (currentMemberId == null) {
+        await _clearVisibleNotificationState();
+        return;
+      }
+
       final sortedNotifications = response.notifications.toList();
       sortedNotifications.sort((a, b) {
         try {
@@ -234,29 +271,50 @@ class NotificationApiController extends GetxController with WidgetsBindingObserv
       final localNotifications =
           await NotificationDatabase.instance.getAllNotifications();
       for (final local in localNotifications) {
-        final serverId = local.serverId;
-        final shouldRemove = local.id != null &&
-            (serverId == null ||
-                serverId.trim().isEmpty ||
-                !serverIds.contains(serverId));
-        if (shouldRemove) {
+        final serverId = local.serverId?.trim() ?? '';
+        if (local.id != null &&
+            serverId.isNotEmpty &&
+            !serverIds.contains(serverId)) {
           await NotificationDatabase.instance.deleteNotificationById(local.id!);
         }
       }
 
       for (final serverNotification in sortedNotifications) {
-        final localNotification = serverNotification.toLocalModel();
-        final serverId = localNotification.serverId;
-        if (serverId != null && serverId.trim().isNotEmpty) {
-          final existing = await NotificationDatabase.instance
+        final incoming = serverNotification.toLocalModel().copyWith(
+          memberId: currentMemberId,
+        );
+        final serverId = incoming.serverId?.trim() ?? '';
+        NotificationDataModel? existing;
+        if (serverId.isNotEmpty) {
+          existing = await NotificationDatabase.instance
               .getNotificationByServerId(serverId);
-          if (existing?.id != null) {
-            await NotificationDatabase.instance
-                .deleteNotificationById(existing!.id!);
-          }
         }
-        debugPrint('📝 Inserting notification: ${localNotification.title} (ServerID: ${localNotification.serverId}, Type: ${localNotification.type}, Read: ${localNotification.isRead}, Time: ${localNotification.timestamp})');
-        await NotificationDatabase.instance.insertNotification(localNotification);
+        existing ??= await NotificationDatabase.instance.findUnsyncedMatch(
+          title: incoming.title,
+          body: incoming.body,
+        );
+
+        if (existing?.id != null) {
+          final merged = incoming.copyWith(
+            id: existing!.id,
+            isRead: existing.isRead || incoming.isRead,
+            memberId: currentMemberId,
+          );
+          await NotificationDatabase.instance.updateNotification(merged);
+          if (existing.isRead && !incoming.isRead && serverId.isNotEmpty) {
+            final queueId = int.tryParse(serverId);
+            if (queueId != null) {
+              try {
+                await _repository.markNotificationAsRead(queueId);
+              } catch (e) {
+                debugPrint('❌ Failed to push local read state for $serverId: $e');
+              }
+            }
+          }
+        } else {
+          debugPrint('📝 Inserting notification: ${incoming.title} (ServerID: ${incoming.serverId}, Type: ${incoming.type}, Read: ${incoming.isRead}, Time: ${incoming.timestamp})');
+          await NotificationDatabase.instance.insertNotification(incoming);
+        }
       }
 
       await loadLocalNotifications();
@@ -267,34 +325,27 @@ class NotificationApiController extends GetxController with WidgetsBindingObserv
     }
   }
 
-  /// Mark notification as read - Update server first, then sync
+  /// Mark notification as read. [notificationId] is the local SQLite id.
   Future<void> markNotificationAsRead(int notificationId) async {
     try {
-      debugPrint('📖 Marking notification $notificationId as read...');
+      debugPrint('📖 Marking local notification $notificationId as read...');
+      final local =
+          await NotificationDatabase.instance.getNotificationById(notificationId);
+      await NotificationDatabase.instance.markNotificationAsRead(notificationId);
+      await loadLocalNotifications();
 
-      // Update server first
-      try {
-        final response = await _repository.markNotificationAsRead(notificationId);
-        debugPrint('📡 Server response for notification $notificationId: ${response.status} - ${response.message}');
-        if (response.status) {
-          debugPrint('✅ Server updated for notification $notificationId');
-          
-          // Force sync with server to get updated data
-          debugPrint('🔄 Syncing with server after update...');
-          await _simpleSyncWithServer();
-        } else {
-          debugPrint('❌ Server update failed for notification $notificationId: ${response.message}');
-          // If server update fails, still update local
-          await NotificationDatabase.instance.markNotificationAsRead(notificationId);
-          await loadLocalNotifications();
-        }
-      } catch (e) {
-        debugPrint('❌ Error updating server for notification $notificationId: $e');
-        // If server update fails, still update local
-        await NotificationDatabase.instance.markNotificationAsRead(notificationId);
-        await loadLocalNotifications();
+      final serverId = int.tryParse(local?.serverId ?? '');
+      if (serverId == null) {
+        debugPrint('ℹ️ Local notification $notificationId has no server id yet');
+        return;
       }
 
+      try {
+        final response = await _repository.markNotificationAsRead(serverId);
+        debugPrint('📡 Server response for notification $serverId: ${response.status} - ${response.message}');
+      } catch (e) {
+        debugPrint('❌ Error updating server for notification $serverId: $e');
+      }
     } catch (e) {
       debugPrint('❌ Error marking notification as read: $e');
     }
@@ -378,7 +429,12 @@ class NotificationApiController extends GetxController with WidgetsBindingObserv
       
       // Get all unread notifications of this type from database (more reliable than notificationList)
       final allNotifications = await NotificationDatabase.instance.getAllNotifications();
-      final unreadNotifications = allNotifications.where((n) => !n.isRead && n.type == type).toList();
+      final unreadNotifications = allNotifications
+          .where((n) =>
+              !n.isRead &&
+              NotificationVisibility.normalizeType(n.type) ==
+                  NotificationVisibility.normalizeType(type))
+          .toList();
       
       if (unreadNotifications.isEmpty) {
         debugPrint('ℹ️ No unread $type notifications to mark as read');
@@ -572,17 +628,11 @@ class NotificationApiController extends GetxController with WidgetsBindingObserv
     try {
       debugPrint('👆 Notification tapped: ${notification.title} (Local ID: ${notification.id}, Server ID: ${notification.serverId}, Read: ${notification.isRead})');
       
-      // Mark as read if not already read - use serverId (notification_queue_id) instead of local id
-      if (!notification.isRead && notification.serverId != null) {
-        final serverId = int.tryParse(notification.serverId!);
-        if (serverId != null) {
-          debugPrint('📖 Marking notification with server ID ${serverId} as read...');
-          markNotificationAsRead(serverId);
-        } else {
-          debugPrint('❌ Invalid server ID: ${notification.serverId}');
-        }
+      if (!notification.isRead && notification.id != null) {
+        debugPrint('📖 Marking local notification ${notification.id} as read...');
+        markNotificationAsRead(notification.id!);
       } else {
-        debugPrint('ℹ️ Notification ${notification.id} is already read or has no server ID, skipping mark as read');
+        debugPrint('ℹ️ Notification ${notification.id} is already read, skipping mark as read');
       }
       
       // Navigate to detail screen

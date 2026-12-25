@@ -14,7 +14,7 @@ class DeviceTokenService {
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   final LoginRepo _loginRepo = LoginRepo();
   
-  static const String _lastTokenKey = "last_device_token";
+  static const String _lastTokenKeyPrefix = "last_device_token_";
   String? _currentToken;
 
   /// Initialize device token service
@@ -51,13 +51,16 @@ class DeviceTokenService {
       }
 
       final prefs = await SharedPreferences.getInstance();
-      final lastToken = prefs.getString(_lastTokenKey);
+      final tokenKey = '$_lastTokenKeyPrefix${userData!.memberId}';
+      final lastToken = prefs.getString(tokenKey);
 
-      // Only update if token has changed
+      // Upload when this member has not stored this device token yet.
       if (lastToken != _currentToken) {
-        debugPrint("📤 Updating device token for member: ${userData!.memberId}");
-        await _updateTokenOnServer(userData.memberId!, _currentToken!);
-        await prefs.setString(_lastTokenKey, _currentToken!);
+        debugPrint("📤 Updating device token for member: ${userData.memberId}");
+        final uploaded = await _updateTokenOnServer(userData.memberId!, _currentToken!);
+        if (uploaded) {
+          await prefs.setString(tokenKey, _currentToken!);
+        }
       } else {
         debugPrint("✅ Device token is up to date");
       }
@@ -67,7 +70,7 @@ class DeviceTokenService {
   }
 
   /// Update token on server
-  Future<void> _updateTokenOnServer(String memberId, String token) async {
+  Future<bool> _updateTokenOnServer(String memberId, String token) async {
     try {
       final requestBody = {
         "member_id": memberId,
@@ -76,8 +79,13 @@ class DeviceTokenService {
 
       final response = await _loginRepo.userToken(requestBody);
       debugPrint("📡 Token update response: $response");
+      if (response is Map && (response['status'] == true || response['status'] == 'true' || response['status'] == 1)) {
+        return true;
+      }
+      return false;
     } catch (e) {
       debugPrint("❌ Error updating token on server: $e");
+      return false;
     }
   }
 
@@ -85,7 +93,16 @@ class DeviceTokenService {
   Future<void> forceUpdateToken() async {
     try {
       _currentToken = await _messaging.getToken();
-      await _updateTokenIfNeeded();
+      final userData = await SessionManager.getSession();
+      if (userData?.memberId == null || _currentToken == null) {
+        debugPrint("⚠️ Cannot force update token: User not logged in or token is null");
+        return;
+      }
+      final uploaded = await _updateTokenOnServer(userData!.memberId!, _currentToken!);
+      if (uploaded) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('$_lastTokenKeyPrefix${userData.memberId}', _currentToken!);
+      }
     } catch (e) {
       debugPrint("❌ Error force updating token: $e");
     }
@@ -94,9 +111,14 @@ class DeviceTokenService {
   /// Clear stored token (for logout)
   Future<void> clearStoredToken() async {
     try {
+      final userData = await SessionManager.getSession();
+      if (userData?.memberId != null) {
+        await _updateTokenOnServer(userData!.memberId!, '');
+      }
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_lastTokenKey);
-      _currentToken = null;
+      if (userData?.memberId != null) {
+        await prefs.remove('$_lastTokenKeyPrefix${userData!.memberId}');
+      }
       debugPrint("🗑️ Cleared stored device token");
     } catch (e) {
       debugPrint("❌ Error clearing stored token: $e");
@@ -109,8 +131,12 @@ class DeviceTokenService {
   /// Check if token needs update
   Future<bool> needsUpdate() async {
     try {
+      final userData = await SessionManager.getSession();
+      if (userData?.memberId == null) {
+        return true;
+      }
       final prefs = await SharedPreferences.getInstance();
-      final lastToken = prefs.getString(_lastTokenKey);
+      final lastToken = prefs.getString('$_lastTokenKeyPrefix${userData!.memberId}');
       return lastToken != _currentToken;
     } catch (e) {
       debugPrint("❌ Error checking token update status: $e");

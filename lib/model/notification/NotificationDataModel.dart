@@ -10,6 +10,7 @@ class NotificationDataModel {
   final String? serverId; // To track server notification ID
   final String? eventOfferId; // To link notifications to events/offers
   final String? relatedEndDate; // Event/trip last date used to drop past unread
+  final String? memberId; // Owner of this local notification row
 
   NotificationDataModel({
     this.id,
@@ -23,7 +24,38 @@ class NotificationDataModel {
     this.serverId,
     this.eventOfferId,
     this.relatedEndDate,
+    this.memberId,
   });
+
+  NotificationDataModel copyWith({
+    int? id,
+    String? title,
+    String? body,
+    String? image,
+    String? timestamp,
+    bool? isRead,
+    String? type,
+    String? actionUrl,
+    String? serverId,
+    String? eventOfferId,
+    String? relatedEndDate,
+    String? memberId,
+  }) {
+    return NotificationDataModel(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      image: image ?? this.image,
+      timestamp: timestamp ?? this.timestamp,
+      isRead: isRead ?? this.isRead,
+      type: type ?? this.type,
+      actionUrl: actionUrl ?? this.actionUrl,
+      serverId: serverId ?? this.serverId,
+      eventOfferId: eventOfferId ?? this.eventOfferId,
+      relatedEndDate: relatedEndDate ?? this.relatedEndDate,
+      memberId: memberId ?? this.memberId,
+    );
+  }
 
   Map<String, dynamic> toMap() {
     final map = <String, dynamic>{
@@ -37,6 +69,7 @@ class NotificationDataModel {
       'serverId': serverId,
       'eventOfferId': eventOfferId,
       'relatedEndDate': relatedEndDate,
+      'memberId': memberId,
     };
     if (id != null) {
       map['id'] = id;
@@ -57,8 +90,7 @@ class NotificationDataModel {
       serverId: map['serverId'],
       eventOfferId: map['eventOfferId'],
       relatedEndDate: map['relatedEndDate'],
+      memberId: map['memberId']?.toString(),
     );
   }
 }
-
-

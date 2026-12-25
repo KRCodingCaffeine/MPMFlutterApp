@@ -8,6 +8,7 @@ import 'package:mpm/view/home_view.dart';
 import 'package:mpm/view/SearchView.dart';
 import 'package:mpm/view/notification_list_view.dart';
 import 'package:mpm/view/samiti%20members/samiti_members_view.dart';
+import 'package:mpm/utils/device_token_service.dart';
 import 'package:mpm/view_model/controller/DeviceMapping/DeviceMappingController.dart';
 import 'package:mpm/view_model/controller/notification/NotificationApiController.dart';
 import 'package:mpm/view_model/controller/updateprofile/UdateProfileController.dart';
@@ -66,6 +67,8 @@ class _DashboardViewState extends State<DashboardView> {
   Future<void> _initializeDashboard() async {
     await getUserSessionData();
     await _registerDeviceMapping();
+    await DeviceTokenService().forceUpdateToken();
+    await notificationController.bindCurrentUser();
   }
 
   Future<void> getUserSessionData() async {
@@ -151,8 +154,7 @@ class _DashboardViewState extends State<DashboardView> {
             try {
               controller.changeTab(index);
               if (index == 3) {
-                // Simple approach: just load local notifications
-                notificationController.loadLocalNotifications();
+                notificationController.bindCurrentUser();
               }
             } catch (e) {
               debugPrint('❌ Error in tab click: $e');

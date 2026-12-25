@@ -163,7 +163,22 @@ class NotificationService {
     return true;
   }
 
+  Future<void> _recreateBadgeChannelsIfNeeded() async {
+    if (!Platform.isAndroid) {
+      return;
+    }
+    // Android keeps the original channel badge flag after first create.
+    // Older builds created these channels with badges disabled.
+    try {
+      await AwesomeNotifications().removeChannel('mpm_app_channel');
+      await AwesomeNotifications().removeChannel('mpm_background_channel');
+    } catch (e) {
+      debugPrint("⚠️ Could not recreate notification channels: $e");
+    }
+  }
+
   Future<void> init() async {
+    await _recreateBadgeChannelsIfNeeded();
     // Initialize Awesome Notifications
     await AwesomeNotifications().initialize(
       null,
@@ -176,7 +191,7 @@ class NotificationService {
           ledColor: Colors.white,
           importance: NotificationImportance.Max,
           playSound: true,
-          channelShowBadge: false,
+          channelShowBadge: true,
           enableVibration: true,
           enableLights: true,
           criticalAlerts: true,
@@ -189,7 +204,7 @@ class NotificationService {
           ledColor: Colors.white,
           importance: NotificationImportance.High,
           playSound: true,
-          channelShowBadge: false,
+          channelShowBadge: true,
           enableVibration: true,
           enableLights: true,
         ),
@@ -379,8 +394,8 @@ class NotificationService {
       debugPrint("📱 Message notification: ${message.notification}");
       debugPrint("📱 Message data: ${message.data}");
 
-      // Get current badge count (don't increment again)
-      final int badgeCount = await getCurrentBadgeCount();
+      // App icon badge is the current member's total unread count.
+      final int badgeCount = await currentIconBadgeCount();
 
       final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
 
@@ -469,6 +484,23 @@ class NotificationService {
       'related_end_date',
       'relatedEndDate',
     ]);
+    final payloadMemberId = _dataValue(message, [
+      'member_id',
+      'memberId',
+    ]);
+    final currentMemberId = await NotificationDatabase.instance.currentMemberId();
+
+    if (currentMemberId == null) {
+      debugPrint("⏭️ Skipping persist: no logged-in member");
+      await NotificationService.updateBadgeCount(0);
+      return 0;
+    }
+    if (payloadMemberId.isNotEmpty && payloadMemberId != currentMemberId) {
+      debugPrint(
+        "⏭️ Skipping persist: payload member $payloadMemberId != current $currentMemberId",
+      );
+      return await _syncVisibleBadgeFromDatabase();
+    }
 
     if (NotificationVisibility.isPastEventOrTrip(
       type: type,
@@ -485,6 +517,15 @@ class NotificationService {
         debugPrint("⏭️ Notification $serverId already stored locally");
         return await _syncVisibleBadgeFromDatabase();
       }
+    } else {
+      final unsynced = await NotificationDatabase.instance.findUnsyncedMatch(
+        title: title,
+        body: body,
+      );
+      if (unsynced != null) {
+        debugPrint("⏭️ Matching unsynced notification already stored locally");
+        return await _syncVisibleBadgeFromDatabase();
+      }
     }
 
     final notificationModel = NotificationDataModel(
@@ -497,6 +538,7 @@ class NotificationService {
       serverId: serverId.isEmpty ? null : serverId,
       eventOfferId: eventOfferId.isEmpty ? null : eventOfferId,
       relatedEndDate: relatedEndDate.isEmpty ? null : relatedEndDate,
+      memberId: currentMemberId,
     );
 
     await NotificationDatabase.instance.insertNotification(notificationModel);
@@ -506,9 +548,15 @@ class NotificationService {
   }
 
   Future<int> _syncVisibleBadgeFromDatabase() async {
+    final currentMemberId = await NotificationDatabase.instance.currentMemberId();
+    if (currentMemberId == null) {
+      await _saveBadgeCount(0);
+      await _updateBadgeCount(0);
+      await updateNotificationController();
+      return 0;
+    }
     await NotificationDatabase.instance.markPastEventOrTripNotificationsAsRead();
-    final badgeCount =
-        await NotificationDatabase.instance.getUnreadNotificationCountByType('default');
+    final badgeCount = await currentIconBadgeCount();
     await _saveBadgeCount(badgeCount);
     await _updateBadgeCount(badgeCount);
     await updateNotificationController();
@@ -529,19 +577,19 @@ class NotificationService {
         debugPrint("❌ Awesome Notifications badge update failed: $e");
       }
       
-      // Method 2: Flutter App Badger (iOS specific)
-      if (Platform.isIOS) {
-        try {
+      try {
+        final supported = await FlutterAppBadger.isAppBadgeSupported();
+        if (supported) {
           if (badgeCount > 0) {
             await FlutterAppBadger.updateBadgeCount(badgeCount);
-            debugPrint("✅ Flutter App Badger updated (iOS) to: $badgeCount");
+            debugPrint("✅ Flutter App Badger updated to: $badgeCount");
           } else {
             await FlutterAppBadger.removeBadge();
-            debugPrint("✅ Flutter App Badger removed (iOS)");
+            debugPrint("✅ Flutter App Badger removed");
           }
-        } catch (e) {
-          debugPrint("❌ Flutter App Badger update failed: $e");
         }
+      } catch (e) {
+        debugPrint("❌ Flutter App Badger update failed: $e");
       }
       
     } catch (e) {
@@ -649,11 +697,21 @@ class NotificationService {
     return await _getSavedBadgeCount();
   }
 
-  // Method to sync badge count with database (using default notification type count)
+  /// App icon badge = all unread items for the current member.
+  /// Includes default, event, offer, trips, and saraswani.
+  static Future<int> currentIconBadgeCount() async {
+    final currentMemberId = await NotificationDatabase.instance.currentMemberId();
+    if (currentMemberId == null) {
+      return 0;
+    }
+    await NotificationDatabase.instance.markPastEventOrTripNotificationsAsRead();
+    return NotificationDatabase.instance.getUnreadNotificationCount();
+  }
+
+  // Method to sync badge count with database
   static Future<void> syncBadgeWithDatabase() async {
     try {
-      // Use default notification type count for bottom navigation badge
-      final dbCount = await NotificationDatabase.instance.getUnreadNotificationCountByType('default');
+      final dbCount = await currentIconBadgeCount();
       await _saveBadgeCount(dbCount);
       
       // Use the enhanced badge update method
@@ -663,7 +721,7 @@ class NotificationService {
       // Update notification controller
       await updateNotificationController();
       
-      debugPrint("✅ Badge synced with database (default count): $dbCount");
+      debugPrint("✅ Badge synced with database (total unread): $dbCount");
     } catch (e) {
       debugPrint("❌ Error syncing badge with database: $e");
     }
@@ -1162,8 +1220,7 @@ class NotificationService {
                    message.data['image'] ?? 
                    "";
 
-      final newBadgeCount =
-          await NotificationDatabase.instance.getUnreadNotificationCountByType('default');
+      final newBadgeCount = await currentIconBadgeCount();
 
       // Create notification
       await AwesomeNotifications().createNotification(
@@ -1209,19 +1266,19 @@ class NotificationService {
         debugPrint("❌ Awesome Notifications badge update failed: $e");
       }
       
-      // Method 2: Flutter App Badger (iOS specific)
-      if (Platform.isIOS) {
-        try {
+      try {
+        final supported = await FlutterAppBadger.isAppBadgeSupported();
+        if (supported) {
           if (badgeCount > 0) {
             await FlutterAppBadger.updateBadgeCount(badgeCount);
-            debugPrint("✅ Flutter App Badger updated (iOS) to: $badgeCount");
+            debugPrint("✅ Flutter App Badger updated to: $badgeCount");
           } else {
             await FlutterAppBadger.removeBadge();
-            debugPrint("✅ Flutter App Badger removed (iOS)");
+            debugPrint("✅ Flutter App Badger removed");
           }
-        } catch (e) {
-          debugPrint("❌ Flutter App Badger update failed: $e");
         }
+      } catch (e) {
+        debugPrint("❌ Flutter App Badger update failed: $e");
       }
       
     } catch (e) {
@@ -1294,7 +1351,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
           ledColor: Colors.white,
           importance: NotificationImportance.Max,
           playSound: true,
-          channelShowBadge: false,
+          channelShowBadge: true,
           enableVibration: true,
           enableLights: true,
           criticalAlerts: true,
@@ -1307,7 +1364,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
           ledColor: Colors.white,
           importance: NotificationImportance.High,
           playSound: true,
-          channelShowBadge: false,
+          channelShowBadge: true,
           enableVibration: true,
           enableLights: true,
         ),

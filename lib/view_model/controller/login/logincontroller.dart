@@ -19,6 +19,7 @@ import 'dart:async';
 
 import 'package:mpm/utils/urls.dart';
 import 'package:mpm/utils/device_token_service.dart';
+import 'package:mpm/view_model/controller/notification/NotificationApiController.dart';
 
 class LoginController {
   final api = LoginRepo();
@@ -247,6 +248,7 @@ class LoginController {
           if (dontSaveDataNewMeb.value == "2") {
             await SessionManager.saveSessionUserData(_value.data!);
             await SessionManager.saveSessionToken(_value.token.toString());
+            await _bindNotificationsAfterLogin();
 
             api.userVerify(_value.token.toString()).then((_value) async {
               print("Session saved successfully!");
@@ -299,6 +301,17 @@ class LoginController {
     } catch (e) {
       loadinng.value = false;
       print('Error: $e');
+    }
+  }
+
+  Future<void> _bindNotificationsAfterLogin() async {
+    try {
+      await DeviceTokenService().forceUpdateToken();
+      if (Get.isRegistered<NotificationApiController>()) {
+        await Get.find<NotificationApiController>().bindCurrentUser();
+      }
+    } catch (e) {
+      debugPrint('Error binding notifications after login: $e');
     }
   }
 
@@ -358,6 +371,7 @@ class LoginController {
         await SessionManager.saveSessionUserData(registerResponse.data!);
         await SessionManager.saveSessionToken(
             registerResponse.token.toString());
+        await _bindNotificationsAfterLogin();
 
         api.userVerify(registerResponse.token.toString()).then((_value) async {
           print("Session saved successfully!");

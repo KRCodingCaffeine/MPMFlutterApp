@@ -99,6 +99,7 @@ class NotificationApiModel {
       serverId: notificationQueueId, // Store the server's notification_queue_id
       eventOfferId: eventOfferId, // Store the event_offer_id for linking to events/offers
       relatedEndDate: relatedEndDate,
+      memberId: null,
     );
   }
 }

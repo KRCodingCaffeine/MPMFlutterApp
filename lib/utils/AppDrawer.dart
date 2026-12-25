@@ -6,8 +6,10 @@ import 'package:mpm/route/route_name.dart';
 import 'package:mpm/utils/Session.dart';
 import 'package:mpm/utils/color_helper.dart';
 import 'package:mpm/utils/color_resources.dart';
+import 'package:mpm/utils/device_token_service.dart';
 import 'package:mpm/utils/urls.dart';
 import 'package:mpm/view/login_view.dart';
+import 'package:mpm/view_model/controller/notification/NotificationApiController.dart';
 
 import 'package:mpm/view_model/controller/updateprofile/UdateProfileController.dart';
 import 'package:path_provider/path_provider.dart';
@@ -460,6 +462,10 @@ class AppDrawer extends StatelessWidget {
             ),
             ElevatedButton(
               onPressed: () async {
+                await DeviceTokenService().clearStoredToken();
+                if (Get.isRegistered<NotificationApiController>()) {
+                  await Get.find<NotificationApiController>().onLogout();
+                }
                 await SessionManager.clearSession();
 
                 Get.delete<UdateProfileController>();
