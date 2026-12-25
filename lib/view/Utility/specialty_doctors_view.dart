@@ -741,26 +741,35 @@ class _DoctorCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: themeColor.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    doctor.categoryName,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: themeColor,
-                      fontWeight: FontWeight.w600,
+                if (doctor.fieldSpecialityLabel.isNotEmpty)
+                  Align(
+                    alignment: Alignment.center,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: themeColor.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        doctor.fieldSpecialityLabel,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: themeColor,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
+                      ),
                     ),
                   ),
-                ),
                 const SizedBox(height: 16),
-                _profileRow(
-                  Icons.local_hospital_outlined,
-                  doctor.affiliations.join(', '),
-                ),
+                if (doctor.affiliations.isNotEmpty)
+                  _profileRow(
+                    Icons.local_hospital_outlined,
+                    doctor.affiliations.join(', '),
+                    label: 'Affiliated with',
+                    bullets: doctor.affiliations,
+                  ),
                 _profileRow(Icons.location_on_outlined, '${doctor.zone}\n${doctor.address}'),
                 _profileRow(Icons.phone_outlined, doctor.mobileNumber),
                 _profileRow(Icons.email_outlined, doctor.email),
@@ -773,8 +782,12 @@ class _DoctorCard extends StatelessWidget {
     );
   }
 
-  Widget _profileRow(IconData icon, String value) {
-    if (value.trim().isEmpty) return const SizedBox.shrink();
+  Widget _profileRow(IconData icon, String value, {String? label, List<String>? bullets}) {
+    final items = (bullets ?? [value])
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toList();
+    if (items.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
@@ -783,9 +796,33 @@ class _DoctorCard extends StatelessWidget {
           Icon(icon, size: 16, color: themeColor),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(fontSize: 14, height: 1.35, color: Colors.black87),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (label != null && label.isNotEmpty)
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF8A9099),
+                    ),
+                  ),
+                if (bullets != null)
+                  for (final item in items)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        '- $item',
+                        style: const TextStyle(fontSize: 14, height: 1.35, color: Colors.black87),
+                      ),
+                    )
+                else
+                  Text(
+                    items.first,
+                    style: const TextStyle(fontSize: 14, height: 1.35, color: Colors.black87),
+                  ),
+              ],
             ),
           ),
         ],
@@ -824,33 +861,16 @@ class _DoctorCard extends StatelessWidget {
                           color: Color(0xFF1F2430),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        doctor.categoryName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: themeColor,
-                        ),
-                      ),
-                      if (doctor.affiliations.isNotEmpty) ...[
+                      if (doctor.fieldSpecialityLabel.isNotEmpty) ...[
                         const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            const Icon(Icons.local_hospital_outlined,
-                                size: 14, color: Color(0xFF8A9099)),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                doctor.affiliations.join(', '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12.5, color: Color(0xFF4B5160)),
-                              ),
-                            ),
-                          ],
+                        Text(
+                          doctor.fieldSpecialityLabel,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: themeColor,
+                            height: 1.35,
+                          ),
                         ),
                       ],
                       const SizedBox(height: 4),
